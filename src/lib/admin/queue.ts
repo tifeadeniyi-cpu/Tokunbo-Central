@@ -1,0 +1,96 @@
+import "server-only";
+import { sql } from "@/lib/db";
+
+/**
+ * The Approval Inbox reads each authoritative table directly (no copies) and overlays workflow fields from
+ * admin_work. Due times come from admin_work.due_at, or from the queue type's service commitment when the
+ * owner has switched that commitment on in Settings.
+ */
+export const QUEUE_TYPES = {
+  claim: { label: "Ownership claim", team: "Marketplace", cap: "directory.manage" },
+  listing: { label: "Directory listing", team: "Marketplace", cap: "directory.manage" },
+  review: { label: "Listing review", team: "Moderation", cap: "community.moderate" },
+  story: { label: "Story submission", team: "Editorial", cap: "content.edit" },
+  forum: { label: "Held community post", team: "Moderation", cap: "community.moderate" },
+  flag: { label: "Spam-shield flag", team: "Moderation", cap: "community.moderate" },
+} as const;
+export type QueueType = keyof typeof QUEUE_TYPES;
+export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
+
+export type QueueRow = {
+  type: QueueType; id: string; title: string; subtitle: string; submitter: string; received_at: string; state: string; done: boolean;
+  assignee_id: string | null; assignee: string | null; priority: string; due_at: string | null; escalated: boolean; waiting: boolean; version: number;
+};
+
+const BASE = `
+  with items as (
+    select 'claim' as type, c.id::text id, 'Ownership: ' || coalesce(l.name, 'listing #' || c.listing_wp_id) title,
+      initcap(c.kind) || ' claim' || case when c.paid_at is not null then ' · paid' else '' end subtitle,
+      coalesce(u.name, '') submitter, c.received_at, c.status state, c.status in ('approved','rejected','withdrawn') done
+    from listing_claims c left join listings l on l.wp_id = c.listing_wp_id left join "user" u on u.id = c.user_id
+    union all
+    select 'listing', l.wp_id::text, l.name, initcap(l.directory::text) || coalesce(' · ' || nullif(l.city, ''), '') || coalesce(', ' || nullif(l.country, ''), ''),
+      '', coalesce(l.modified_at, l.published_at, now()), 'draft', false
+    from listings l where l.status = 'draft'
+    union all
+    select 'review', r.id::text, r.rating || '★ review of ' || l.name, left(r.body, 90), u.name, r.created_at, r.status, r.status <> 'pending'
+    from listing_reviews r join listings l on l.wp_id = r.listing_wp_id join "user" u on u.id = r.user_id
+    union all
+    select 'story', s.id::text, s.title, initcap(s.kind) || coalesce(' · ' || nullif(s.category, ''), '') || case when s.publish_consent then ' · consent to publish' else ' · private only' end,
+      case when s.publish_consent then s.name else 'Anonymous' end, s.received_at, s.status, s.status in ('approved','declined','spam','published')
+    from content_submissions s
+    union all
+    select 'forum', p.id::text, case when p.is_first then t.title else 'Reply in ' || t.title end, left(regexp_replace(p.body, '<[^>]+>', ' ', 'g'), 90),
+      coalesce(u.name, 'Guest'), p.created_at, p.status, p.status <> 'pending'
+    from forum_posts p join forum_topics t on t.id = p.topic_id left join "user" u on u.id = p.user_id
+    where p.status = 'pending' or exists (select 1 from admin_work w where w.object_type = 'forum' and w.object_id = p.id::text)
+    union all
+    select 'flag', f.id::text, initcap(f.kind) || ' flag on a ' || f.content_type, left(f.preview, 90), coalesce(u.name, 'Guest'), f.created_at,
+      f.status, f.status <> 'open'
+    from moderation_flags f left join "user" u on u.id = f.user_id
+  )
+  select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
+    coalesce(w.due_at, case when s.active then i.received_at + make_interval(hours => s.hours) end) due_at,
+    coalesce(w.escalated, false) escalated, coalesce(w.waiting_on_submitter, false) waiting, coalesce(w.version, 0) version
+  from items i
+  left join admin_work w on w.object_type = i.type and w.object_id = i.id
+  left join "user" a on a.id = w.assignee_id
+  left join admin_sla s on s.type = i.type`;
+
+export type QueueFilter = { tab: string; type?: string; q?: string; me: string; types: QueueType[]; page: number };
+
+function where(f: QueueFilter) {
+  const conds: string[] = [`type = any($1)`];
+  const params: unknown[] = [f.types];
+  const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  if (f.tab === "completed") conds.push("done"); else conds.push("not done");
+  if (f.tab === "mine") conds.push(`assignee_id = ${p(f.me)}`);
+  if (f.tab === "overdue") conds.push("due_at < now()");
+  if (f.tab === "waiting") conds.push("waiting");
+  if (f.tab === "escalated") conds.push("escalated");
+  if (f.type && isQueueType(f.type)) conds.push(`type = ${p(f.type)}`);
+  if (f.q) conds.push(`(title ilike ${p(`%${f.q}%`)} or subtitle ilike $${params.length} or submitter ilike $${params.length})`);
+  return { sql: conds.join(" and "), params };
+}
+
+export const PAGE_SIZE = 25;
+
+export async function queueList(f: QueueFilter) {
+  const w = where(f);
+  const order = f.tab === "completed" ? "received_at desc" : "(due_at is null), due_at, received_at";
+  const rows = (await sql.query(`select * from (${BASE}) q where ${w.sql} order by ${order} limit ${PAGE_SIZE + 1} offset ${(f.page - 1) * PAGE_SIZE}`, w.params)) as QueueRow[];
+  return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE };
+}
+
+export async function queueCounts(me: string, types: QueueType[]) {
+  const [c] = (await sql.query(`select count(*) filter (where not done)::int open, count(*) filter (where not done and assignee_id = $2)::int mine,
+    count(*) filter (where not done and due_at < now())::int overdue, count(*) filter (where not done and waiting)::int waiting,
+    count(*) filter (where not done and escalated)::int escalated, count(*) filter (where not done and due_at < now() + interval '24 hours')::int due_today
+    from (${BASE}) q where type = any($1)`, [types, me])) as { open: number; mine: number; overdue: number; waiting: number; escalated: number; due_today: number }[];
+  return c!;
+}
+
+export async function queueItem(type: QueueType, id: string) {
+  const rows = (await sql.query(`select * from (${BASE}) q where type = $1 and id = $2`, [type, id])) as QueueRow[];
+  return rows[0] ?? null;
+}

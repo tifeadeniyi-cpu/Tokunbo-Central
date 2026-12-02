@@ -1,0 +1,86 @@
+import "server-only";
+import { cache } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { sql } from "@/lib/db";
+
+/** Fine-grained capabilities. Every server action checks one of these, independent of what the navigation shows. */
+export const CAPS = [
+  "portal.view",
+  "queue.review", "queue.assign",
+  "members.view", "members.suspend", "members.pii",
+  "community.moderate",
+  "support.handle",
+  "content.edit", "content.publish",
+  "directory.manage",
+  "finance.view", "finance.refund",
+  "tokens.view", "tokens.adjust",
+  "comms.manage",
+  "icount.view",
+  "audit.view",
+  "settings.staff", "settings.system",
+] as const;
+export type Cap = (typeof CAPS)[number];
+
+export const PRESETS = {
+  owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => c !== "icount.view") as Cap[] },
+  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "community.moderate", "support.handle", "directory.manage", "finance.view", "tokens.view", "audit.view"] },
+  editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish"] },
+  moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend"] },
+  marketplace: { label: "Marketplace Manager", caps: ["portal.view", "queue.review", "queue.assign", "directory.manage"] },
+  growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage"] },
+  finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view"] },
+  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view"] },
+  privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view"] },
+  technical: { label: "Technical Administrator", caps: ["portal.view", "settings.system", "audit.view"] },
+} satisfies Record<string, { label: string; caps: Cap[] }>;
+export type Preset = keyof typeof PRESETS;
+export const PRESET_KEYS = Object.keys(PRESETS) as Preset[];
+
+/**
+ * WordPress roles carried over by the migration keep working: administrators act as Owner, editors as
+ * Editor + Moderator (they could already moderate reviews and forum posts). Extra presets are granted in
+ * Settings → Team & roles and stored in admin_staff_roles.
+ */
+const WP_ROLE_PRESETS: Record<string, Preset[]> = { administrator: ["owner"], editor: ["editor", "moderator"] };
+
+export type Staff = { id: string; name: string; email: string; wpRole: string; presets: Preset[]; caps: Set<Cap> };
+
+export const getStaff = cache(async (): Promise<Staff | null> => {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const u = session.user as { id: string; name: string; email: string; role?: string };
+  const granted = (await sql`select preset from admin_staff_roles where user_id = ${u.id}
+    and (expires_at is null or expires_at > now())`) as { preset: Preset }[];
+  const presets = [...new Set([...(WP_ROLE_PRESETS[u.role ?? ""] ?? []), ...granted.map((g) => g.preset).filter((p) => p in PRESETS)])];
+  const caps = new Set<Cap>(presets.flatMap((p) => PRESETS[p].caps));
+  return { id: u.id, name: u.name, email: u.email, wpRole: u.role ?? "", presets, caps };
+});
+
+/** For pages: sends visitors to sign in, and members without the capability to the portal home (or the site). */
+export async function requireCap(cap: Cap, path: string): Promise<Staff> {
+  const s = await getStaff();
+  if (!s) redirect(`/sign-in/?redirect_to=${encodeURIComponent(path)}`);
+  if (!s.caps.has("portal.view")) redirect("/");
+  if (!s.caps.has(cap)) redirect(`/manage/?denied=${encodeURIComponent(cap)}`);
+  return s;
+}
+
+/** For server actions: throws instead of redirecting, so a direct POST without the capability does nothing. */
+export async function assertCap(cap: Cap): Promise<Staff> {
+  const s = await getStaff();
+  if (!s || !s.caps.has(cap)) throw new Error(`Not allowed: ${cap}`);
+  return s;
+}
+
+export const can = (s: Staff, cap: Cap) => s.caps.has(cap);
+
+/** People who can be assigned work: WordPress admins/editors plus anyone with a current portal preset. */
+export async function staffUsers() {
+  return (await sql`select u.id, u.name, u.email, u.role,
+      coalesce(array_agg(r.preset) filter (where r.preset is not null), '{}') presets
+    from "user" u left join admin_staff_roles r on r.user_id = u.id and (r.expires_at is null or r.expires_at > now())
+    where u.role in ('administrator', 'editor') or r.preset is not null
+    group by u.id order by u.name`) as { id: string; name: string; email: string; role: string; presets: Preset[] }[];
+}
