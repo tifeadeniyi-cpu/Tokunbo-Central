@@ -18,3 +18,13 @@ Next.js app on Vercel with Neon Postgres, replacing the WordPress site section b
 | `DATABASE_URL` | Neon pooled connection (project `tokunbo-central`) |
 | `IMPORT_SECRET` | Protects `/api/import` (remove the route when WordPress is retired) |
 | `WP_ORIGIN` | Where unported routes are sent (moves to a `wp.` subdomain before the domain switch) |
+
+## URLs
+`trailingSlash: true` keeps WordPress's addresses (`/directory/`, `/event/x/`). Call the importer as `/api/import/`
+(a POST to `/api/import` gets a 308 redirect, which browsers won't follow for a CORS request).
+
+## Phase 2 pages (rebuilt from Neon)
+- Blog posts, `/blog/`, `/category/{slug}/`, `/folktales/` (+ `/folktales/random/`)
+- Directory listings and hubs `/directory/`, `/directory/churches/`, `/directory/mosques/` (search, category, country)
+- `/events/` (upcoming, search, city, category) and event pages `/event/{slug}/`
+- `/preview/` lists samples with links to the live WordPress version

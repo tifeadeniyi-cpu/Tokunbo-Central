@@ -4,7 +4,7 @@ import { neon } from "@neondatabase/serverless";
 // Sends paths that have been rebuilt on this app to their new pages. Everything else falls through to
 // WordPress (see the fallback rewrite in next.config.ts). The map is cached per instance for 5 minutes.
 
-type Target = { kind: "post" | "listing"; id: string };
+type Target = { kind: "post" | "listing" | "event"; id: string };
 let cache: { at: number; map: Map<string, Target> } | null = null;
 
 async function portedMap() {
@@ -13,7 +13,9 @@ async function portedMap() {
   const rows = (await sql`
     select path, 'post' as kind, wp_id::text as id from posts where status = 'publish'
     union all
-    select path, 'listing', wp_id::text from listings where status = 'publish'`) as { path: string; kind: Target["kind"]; id: string }[];
+    select path, 'listing', wp_id::text from listings where status = 'publish'
+    union all
+    select path, 'event', wp_id::text from events where status = 'publish'`) as { path: string; kind: Target["kind"]; id: string }[];
   const map = new Map(rows.map((r) => [r.path, { kind: r.kind, id: r.id }]));
   cache = { at: Date.now(), map };
   return map;
