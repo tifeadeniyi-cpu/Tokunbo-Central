@@ -172,3 +172,13 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 .contact-box dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0; }
 .contact-box dt { font-weight: 700; color: var(--forest); }
 .contact-box dd { margin: 0; }
+.engage { margin: 28px 0; border-top: 1px solid var(--border); padding-top: 18px; }
+.votes { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.votes button, .votes a { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; color: var(--ink); text-decoration: none; cursor: pointer; }
+.votes .on { background: var(--wine); border-color: var(--wine); color: #fff; }
+.stars { color: #c99a2e; letter-spacing: 1px; }
+.review { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.review-form { display: grid; gap: 10px; margin-top: 16px; max-width: 560px; }
+.review-form textarea { border: 1px solid var(--border); border-radius: 6px; padding: 10px; font: inherit; }
+.star-pick button { background: none; border: 0; font-size: 1.8rem; color: var(--border); cursor: pointer; padding: 0 2px; }
+.star-pick button.on { color: #c99a2e; }

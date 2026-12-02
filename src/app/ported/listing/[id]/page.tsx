@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getListing, blocksToHtml, gateContacts } from "@/lib/content";
 import { sql } from "@/lib/db";
 import { ListingContact } from "@/components/ListingContact";
+import { ListingEngage } from "@/components/ListingEngage";
 import { breadcrumbLd, ld, listingSeo } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -53,9 +54,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       </div>
       <div className="content" dangerouslySetInnerHTML={{ __html: gateContacts(blocksToHtml(raw)) }} />
       <ListingContact id={l.wp_id} path={l.path} />
-      <aside className="listing-cta">
-        <p><strong>Have you used {l.name}?</strong> Recommendations, ratings and tips move to the new site in a later step.</p>
-      </aside>
+      <ListingEngage id={l.wp_id} path={l.path} name={l.name} />
     </article>
   );
 }
