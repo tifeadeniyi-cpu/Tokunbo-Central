@@ -59,3 +59,77 @@ export function blocksToHtml(raw: string) {
   h = h.replace(/\son\w+="[^"]*"/gi, "");
   return relativize(h).replace(/\n{3,}/g, "\n\n").trim();
 }
+
+
+
+/** Media URLs are stored absolute; serve them from whichever host renders the page. */
+export function coverPath(url: string | null) {
+  return url ? url.replace(/^https?:\/\/(?:www\.)?tokunbocentral\.com/, "") : null;
+}
+
+/** The lead paragraphs of a WordPress page (everything before its first custom HTML or shortcode block), as safe HTML. */
+export function leadParagraphs(raw: string) {
+  const cut = raw.search(/<!--\s*wp:(html|shortcode)/);
+  return blocksToHtml(cut >= 0 ? raw.slice(0, cut) : raw);
+}
+
+export type DirectoryKind = "business" | "church" | "mosque";
+export const PAGE_SIZE = 24;
+
+export async function searchListings(kind: DirectoryKind, f: { q: string; category: string; country: string; page: number }) {
+  const like = `%${f.q}%`;
+  const cat = `%${f.category}%`;
+  const offset = (Math.max(1, f.page) - 1) * PAGE_SIZE;
+  const rows = (await sql`
+    select l.path, l.name, l.category, l.city, l.state, l.country, l.blurb,
+      coalesce(m.source_url, (select mm.source_url from media mm where mm.attached_to = l.wp_id order by mm.wp_id limit 1)) as cover,
+      count(*) over()::int as total
+    from listings l left join media m on m.wp_id = l.featured_media_wp
+    where l.directory = ${kind}::directory_kind and l.status = 'publish'
+      and (${f.q} = '' or l.name ilike ${like} or l.city ilike ${like} or l.category ilike ${like} or l.blurb ilike ${like})
+      and (${f.category} = '' or l.category ilike ${cat})
+      and (${f.country} = '' or l.country = ${f.country})
+    order by l.name
+    limit ${PAGE_SIZE} offset ${offset}`) as { path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null; total: number }[];
+  return { rows, total: rows[0]?.total ?? 0 };
+}
+
+export async function directoryFacets(kind: DirectoryKind) {
+  const r = (await sql`
+    select
+      (select coalesce(json_agg(c order by c), '[]') from (select distinct trim(unnest(string_to_array(category, ','))) c
+         from listings where directory = ${kind}::directory_kind and status = 'publish') x where c <> '') as categories,
+      (select coalesce(json_agg(country order by country), '[]') from (select distinct country from listings
+         where directory = ${kind}::directory_kind and status = 'publish' and country <> '') y) as countries,
+      (select count(*)::int from listings where directory = ${kind}::directory_kind and status = 'publish') as total,
+      (select count(distinct city)::int from listings where directory = ${kind}::directory_kind and status = 'publish' and city <> '') as cities`) as
+    { categories: string[]; countries: string[]; total: number; cities: number }[];
+  return r[0]!;
+}
+
+export async function listPosts(f: { category?: string; page: number; pageSize?: number }) {
+  const size = f.pageSize ?? 12;
+  const offset = (Math.max(1, f.page) - 1) * size;
+  const cat = f.category ?? "";
+  const rows = (await sql`
+    select p.path, p.title, p.excerpt_html, p.published_at, m.source_url as cover,
+      (select t.name from post_terms pt join terms t on t.taxonomy = pt.taxonomy and t.wp_id = pt.term_wp_id
+        where pt.post_wp_id = p.wp_id and pt.taxonomy = 'category' and t.slug <> 'uncategorized' order by t.name limit 1) as category,
+      count(*) over()::int as total
+    from posts p left join media m on m.wp_id = p.featured_media_wp
+    where p.status = 'publish'
+      and (${cat} = '' or exists (select 1 from post_terms pt join terms t on t.taxonomy = pt.taxonomy and t.wp_id = pt.term_wp_id
+        where pt.post_wp_id = p.wp_id and pt.taxonomy = 'category' and t.slug = ${cat}))
+    order by p.published_at desc nulls last
+    limit ${size} offset ${offset}`) as { path: string; title: string; excerpt_html: string; published_at: string | null; cover: string | null; category: string | null; total: number }[];
+  return { rows, total: rows[0]?.total ?? 0, size };
+}
+
+export async function postCategories() {
+  return (await sql`
+    select t.name, t.slug, count(*)::int n from terms t
+    join post_terms pt on pt.taxonomy = t.taxonomy and pt.term_wp_id = t.wp_id
+    join posts p on p.wp_id = pt.post_wp_id and p.status = 'publish'
+    where t.taxonomy = 'category' and t.slug <> 'uncategorized'
+    group by t.name, t.slug order by n desc`) as { name: string; slug: string; n: number }[];
+}

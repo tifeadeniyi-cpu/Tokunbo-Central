@@ -1,0 +1,67 @@
+import { coverPath, stripTags } from "@/lib/content";
+
+type PostRow = { path: string; title: string; excerpt_html: string; published_at: string | null; cover: string | null; category: string | null };
+type ListingRow = { path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null };
+
+const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+export function PostGrid({ rows }: { rows: PostRow[] }) {
+  return (
+    <div className="grid3">
+      {rows.map((p) => {
+        const cover = coverPath(p.cover);
+        return (
+          <a key={p.path} className="card" href={p.path}>
+            <div className="photo" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
+            <div className="ct">
+              {p.category && <p className="eyebrow" dangerouslySetInnerHTML={{ __html: p.category }} />}
+              <h3 dangerouslySetInnerHTML={{ __html: p.title }} />
+              <p>{stripTags(p.excerpt_html).slice(0, 140)}</p>
+              <p className="meta">{fmt(p.published_at)}</p>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ListingGrid({ rows }: { rows: ListingRow[] }) {
+  return (
+    <div className="grid3">
+      {rows.map((l) => {
+        const cover = coverPath(l.cover);
+        const where = [l.city, l.state, l.country].filter(Boolean).join(", ");
+        return (
+          <a key={l.path} className="card" href={l.path}>
+            <div className="photo" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
+            <div className="ct">
+              {l.category && <p className="eyebrow">{l.category}</p>}
+              <h3 dangerouslySetInnerHTML={{ __html: l.name }} />
+              {where && <p>{where}</p>}
+              {l.blurb && <p>{l.blurb.slice(0, 120)}</p>}
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Previous / next links that keep the current filters. */
+export function Pager({ base, params, page, total, size }: { base: string; params: Record<string, string>; page: number; total: number; size: number }) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  if (pages <= 1) return null;
+  const href = (n: number) => {
+    const q = new URLSearchParams(Object.entries({ ...params, page: n > 1 ? String(n) : "" }).filter(([, v]) => v));
+    const s = q.toString();
+    return s ? `${base}?${s}` : base;
+  };
+  return (
+    <nav className="pager" aria-label="Pages">
+      {page > 1 ? <a href={href(page - 1)}>← Previous</a> : <span />}
+      <span>Page {page} of {pages}</span>
+      {page < pages ? <a href={href(page + 1)}>Next →</a> : <span />}
+    </nav>
+  );
+}

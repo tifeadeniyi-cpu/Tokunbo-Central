@@ -27,6 +27,7 @@ select r.wp_id, 'post_tag', t::bigint from staging.wp_raw r, jsonb_array_element
 on conflict do nothing;
 
 -- Directory listings: children of page 21 (business), 990 (churches), 2054 (mosques).
+-- 990 and 2054 are themselves children of 21 but are hub pages, not listings.
 insert into listings (wp_id, directory, slug, path, status, name, category, country, state, city, lat, lon, phone, blurb,
   keywords, service_areas, licenses, tier, owner_wp_user, recommendations, verified_at, featured_until,
   content_html, content_raw, featured_media_wp, published_at, modified_at, meta)
@@ -47,7 +48,7 @@ select wp_id,
   nullif((data->>'featured_media')::bigint, 0),
   (data->>'date_gmt')::timestamp at time zone 'UTC', (data->>'modified_gmt')::timestamp at time zone 'UTC',
   coalesce(data->'meta','{}'::jsonb)
-from staging.wp_raw where kind='page' and data->>'parent' in ('21','990','2054')
+from staging.wp_raw where kind='page' and data->>'parent' in ('21','990','2054') and wp_id not in (990, 2054)
 on conflict (wp_id) do update set directory=excluded.directory, slug=excluded.slug, path=excluded.path, status=excluded.status,
   name=excluded.name, category=excluded.category, country=excluded.country, state=excluded.state, city=excluded.city,
   lat=excluded.lat, lon=excluded.lon, phone=excluded.phone, blurb=excluded.blurb, keywords=excluded.keywords,
@@ -65,7 +66,7 @@ select wp_id, nullif((data->>'parent')::bigint, 0), data->>'slug',
   coalesce((data->>'menu_order')::int, 0), nullif((data->>'featured_media')::bigint, 0),
   (data->>'date_gmt')::timestamp at time zone 'UTC', (data->>'modified_gmt')::timestamp at time zone 'UTC',
   coalesce(data->'meta','{}'::jsonb)
-from staging.wp_raw where kind='page' and coalesce(data->>'parent','0') not in ('21','990','2054')
+from staging.wp_raw where kind='page' and (coalesce(data->>'parent','0') not in ('21','990','2054') or wp_id in (990, 2054))
 on conflict (wp_id) do update set parent_wp_id=excluded.parent_wp_id, slug=excluded.slug, path=excluded.path, status=excluded.status,
   title=excluded.title, content_html=excluded.content_html, content_raw=excluded.content_raw, template=excluded.template,
   menu_order=excluded.menu_order, featured_media_wp=excluded.featured_media_wp, published_at=excluded.published_at,

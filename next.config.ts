@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 const WP_ORIGIN = process.env.WP_ORIGIN ?? "https://tokunbocentral.com";
 
 const nextConfig: NextConfig = {
+  // WordPress addresses end in a slash; keep the same URLs so links and search rankings carry over.
+  trailingSlash: true,
   async rewrites() {
     return {
       beforeFiles: [],
