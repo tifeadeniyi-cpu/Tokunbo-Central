@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireCap } from "@/lib/admin/permissions";
-import { NAV, PLANNED } from "@/lib/admin/nav";
+import { ALL_ITEMS, PLANNED } from "@/lib/admin/nav";
 import { Icon } from "@/components/admin/Icon";
 
 export async function generateMetadata({ params }: { params: Promise<{ module: string }> }): Promise<Metadata> {
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ module: s
 export default async function Planned({ params }: { params: Promise<{ module: string }> }) {
   const key = (await params).module;
   const p = PLANNED[key];
-  const item = NAV.flatMap((g) => g.items).find((i) => i.key === key);
+  const item = ALL_ITEMS.find((i) => i.key === key);
   if (!p || !item) notFound();
   await requireCap(item.cap, item.href);
   return (

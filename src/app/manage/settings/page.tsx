@@ -4,7 +4,7 @@ import { requireCap, can, staffUsers, PRESETS, PRESET_KEYS, type Preset } from "
 import { when, day } from "@/lib/admin/format";
 import { Flash } from "@/lib/admin/work";
 import { link, pageNum } from "@/lib/admin/url";
-import { NAV } from "@/lib/admin/nav";
+import { ALL_ITEMS } from "@/lib/admin/nav";
 import { grantPreset, revokePreset, saveCommitment } from "./actions";
 
 export const metadata: Metadata = { title: "Settings, Access & Health" };
@@ -37,7 +37,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {tab === "health" && <Health />}
         {tab === "status" && (
           <table className="tbl"><thead><tr><th>Workspace</th><th>Status</th></tr></thead>
-            <tbody>{NAV.flatMap((g) => g.items).map((i) => <tr key={i.key}><td><a href={i.href}>{i.label}</a></td><td><span className={`pill ${i.status === "live" ? "ok" : i.status === "partial" ? "warn" : "muted"}`}>{i.status === "live" ? "Working on real data" : i.status === "partial" ? "Partly working" : "Waiting on data or a provider"}</span></td></tr>)}</tbody></table>
+            <tbody>{ALL_ITEMS.map((i) => <tr key={i.key}><td><a href={i.href}>{i.label}</a></td><td><span className={`pill ${i.status === "live" ? "ok" : i.status === "partial" ? "warn" : "muted"}`}>{i.status === "live" ? "Working on real data" : i.status === "partial" ? "Partly working" : "Waiting on data or a provider"}</span></td></tr>)}</tbody></table>
         )}
       </section>
     </>

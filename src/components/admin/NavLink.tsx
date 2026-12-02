@@ -20,7 +20,7 @@ export function Crumb({ labels }: { labels: Record<string, string> }) {
   const label = seg === "m" ? labels[`m/${sub}`] : labels[seg];
   return (
     <div className="adm-crumb">
-      Admin / <b>{label ?? "Command Center"}</b>
+      Admin <span aria-hidden="true">/</span> <b>{label ?? "Dashboard"}</b>
     </div>
   );
 }

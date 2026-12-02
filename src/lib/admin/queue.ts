@@ -13,6 +13,8 @@ export const QUEUE_TYPES = {
   story: { label: "Story submission", team: "Editorial", cap: "content.edit" },
   forum: { label: "Held community post", team: "Moderation", cap: "community.moderate" },
   flag: { label: "Spam-shield flag", team: "Moderation", cap: "community.moderate" },
+  advert: { label: "Advertising order", team: "Campaigns", cap: "comms.manage" },
+  dirsub: { label: "Directory submission", team: "Marketplace", cap: "directory.manage" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -48,16 +50,23 @@ const BASE = `
     select 'flag', f.id::text, initcap(f.kind) || ' flag on a ' || f.content_type, left(f.preview, 90), coalesce(u.name, 'Guest'), f.created_at,
       f.status, f.status <> 'open'
     from moderation_flags f left join "user" u on u.id = f.user_id
+    union all
+    select case when o.kind = 'promotion' then 'advert' else 'dirsub' end, o.id::text,
+      coalesce(nullif(o.business, ''), 'Order #' || o.id) || case when o.is_test then ' (test)' else '' end,
+      coalesce(nullif(array_to_string(o.products, ', '), ''), initcap(replace(o.kind, '_', ' '))) ||
+        case o.payment_state when 'paid' then ' · paid' when 'checkout_started' then ' · unpaid' else '' end,
+      o.name, o.received_at, o.review_status, o.review_status in ('approved','rejected')
+    from service_orders o
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
-    coalesce(w.due_at, case when s.active then i.received_at + make_interval(hours => s.hours) end) due_at,
+    coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,
     coalesce(w.escalated, false) escalated, coalesce(w.waiting_on_submitter, false) waiting, coalesce(w.version, 0) version
   from items i
   left join admin_work w on w.object_type = i.type and w.object_id = i.id
   left join "user" a on a.id = w.assignee_id
   left join admin_sla s on s.type = i.type`;
 
-export type QueueFilter = { tab: string; type?: string; q?: string; me: string; types: QueueType[]; page: number };
+export type QueueFilter = { tab: string; type?: string; q?: string; me: string; types: QueueType[]; page: number; assignee?: string; state?: string; from?: string; to?: string };
 
 function where(f: QueueFilter) {
   const conds: string[] = [`type = any($1)`];
@@ -69,6 +78,13 @@ function where(f: QueueFilter) {
   if (f.tab === "waiting") conds.push("waiting");
   if (f.tab === "escalated") conds.push("escalated");
   if (f.type && isQueueType(f.type)) conds.push(`type = ${p(f.type)}`);
+  if (f.assignee === "none") conds.push("assignee_id is null");
+  else if (f.assignee && /^[0-9A-Za-z_-]{1,64}$/.test(f.assignee)) conds.push(`assignee_id = ${p(f.assignee)}`);
+  if (f.state === "waiting") conds.push("waiting");
+  else if (f.state === "escalated") conds.push("escalated");
+  else if (f.state && /^[a-z_]{2,30}$/.test(f.state)) conds.push(`state = ${p(f.state)}`);
+  if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) conds.push(`received_at >= ${p(f.from)}::date`);
+  if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) conds.push(`received_at < ${p(f.to)}::date + 1`);
   if (f.q) conds.push(`(title ilike ${p(`%${f.q}%`)} or subtitle ilike $${params.length} or submitter ilike $${params.length})`);
   return { sql: conds.join(" and "), params };
 }

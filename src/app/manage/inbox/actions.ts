@@ -4,6 +4,8 @@ import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
 import { QUEUE_TYPES, isQueueType, type QueueType } from "@/lib/admin/queue";
+import { checksFor, missingRequired } from "@/lib/admin/checks";
+import { queueMessage, outboxSummary } from "@/lib/admin/outbox";
 import { done, text, updateWork, ID } from "@/lib/admin/work";
 
 const FALLBACK = "/manage/inbox/";
@@ -15,15 +17,33 @@ function target(form: FormData) {
   return { type, id };
 }
 
-/** The decisions each queue type allows, and what each one does to the authoritative record. */
+/** The decisions each queue type allows. Rejection and change requests always need a reason. */
 const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: boolean }>> = {
-  claim: { approve: { label: "Approved", needsReason: false }, changes: { label: "Evidence requested", needsReason: true }, reject: { label: "Rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
-  listing: { approve: { label: "Published", needsReason: false }, reject: { label: "Rejected", needsReason: true } },
-  review: { approve: { label: "Approved", needsReason: false }, reject: { label: "Rejected", needsReason: false }, reopen: { label: "Back to pending", needsReason: false } },
+  claim: { approve: { label: "Claim approved", needsReason: false }, changes: { label: "Evidence requested", needsReason: true }, reject: { label: "Claim rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  listing: { approve: { label: "Listing published", needsReason: false }, reject: { label: "Listing rejected", needsReason: true } },
+  review: { approve: { label: "Review approved", needsReason: false }, reject: { label: "Review rejected", needsReason: true }, reopen: { label: "Back to pending", needsReason: false } },
   story: { approve: { label: "Approved for editorial", needsReason: false }, changes: { label: "Clarification requested", needsReason: true }, reject: { label: "Declined", needsReason: true }, spam: { label: "Marked as spam", needsReason: false }, reopen: { label: "Reopened", needsReason: true } },
-  forum: { approve: { label: "Published", needsReason: false }, reject: { label: "Hidden", needsReason: true } },
+  forum: { approve: { label: "Post published", needsReason: false }, reject: { label: "Post hidden", needsReason: true } },
   flag: { approve: { label: "Flag upheld (content stays hidden)", needsReason: false }, reject: { label: "Flag dismissed", needsReason: true }, reopen: { label: "Reopened", needsReason: false } },
+  advert: { approve: { label: "Creative approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Order rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  dirsub: { approve: { label: "Submission approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Submission rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
+
+/** Who a "message to submitter" goes to, from the record itself. */
+async function submitterOf(type: QueueType, id: string): Promise<{ userId: string | null; email: string; name: string } | null> {
+  const q: Record<QueueType, Promise<unknown>> = {
+    claim: sql`select u.id user_id, u.email, u.name from listing_claims c join "user" u on u.id = c.user_id where c.id = ${id}`,
+    story: sql`select null user_id, email, name from content_submissions where id = ${id} and email <> ''`,
+    forum: sql`select u.id user_id, u.email, u.name from forum_posts p join "user" u on u.id = p.user_id where p.id = ${id}`,
+    review: sql`select u.id user_id, u.email, u.name from listing_reviews r join "user" u on u.id = r.user_id where r.id = ${id}`,
+    flag: sql`select u.id user_id, u.email, u.name from moderation_flags f join "user" u on u.id = f.user_id where f.id = ${id}`,
+    advert: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
+    dirsub: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
+    listing: Promise.resolve([]),
+  };
+  const rows = (await q[type]) as { user_id: string | null; email: string; name: string }[];
+  return rows[0] ? { userId: rows[0].user_id, email: rows[0].email, name: rows[0].name } : null;
+}
 
 export async function decide(form: FormData) {
   const { type, id } = target(form);
@@ -34,6 +54,13 @@ export async function decide(form: FormData) {
   const reason = text(form, "reason", 1000);
   if (rule.needsReason && reason.length < 3) done(form, FALLBACK, "Add a short reason first. It is recorded with the decision.", "err");
   const message = text(form, "message", 4000);
+  const internal = text(form, "internal", 5000);
+  if (decision === "changes" && !message) done(form, FALLBACK, "Write the message to the submitter explaining what to change.", "err");
+
+  if (decision === "approve") {
+    const missing = missingRequired(await checksFor(type, id));
+    if (missing.length) done(form, FALLBACK, `Complete the required checks first: ${missing.map((m) => m.label).join("; ")}.`, "err");
+  }
 
   let before: unknown = null;
   let after: unknown = null;
@@ -42,12 +69,18 @@ export async function decide(form: FormData) {
     if (!c) done(form, FALLBACK, "That claim no longer exists.", "err");
     before = { status: c.status };
     const status = { approve: "approved", changes: "needs_evidence", reject: "rejected", reopen: "pending" }[decision]!;
-    await sql`update listing_claims set status = ${status}, decision_reason = ${reason}, decided_at = ${status === "approved" || status === "rejected" ? new Date().toISOString() : null} where id = ${id}`;
     if (status === "approved" && c.listing_wp_id) {
-      // Verification is separate from paid tier: this sets the owner and verification date only.
+      // Recheck ownership at approval time. An existing different owner is never replaced silently.
       const [l] = (await sql`select owner_wp_user, verified_at from listings where wp_id = ${c.listing_wp_id}`) as { owner_wp_user: number | null; verified_at: string }[];
+      if (l?.owner_wp_user && l.owner_wp_user !== c.wp_user) done(form, FALLBACK, "This listing already has a different owner. Use Directory → Ownership to run a transfer instead of approving.", "err");
+      const competing = (await sql`select id from listing_claims where listing_wp_id = ${c.listing_wp_id} and id <> ${id} and status = 'approved'`) as unknown[];
+      if (competing.length) done(form, FALLBACK, "Another claim on this listing is already approved. Resolve that first.", "err");
+      const r = (await sql`update listing_claims set status = 'approved', decision_reason = ${reason}, decided_at = now() where id = ${id} and status <> 'approved' returning id`) as unknown[];
+      if (!r.length) done(form, FALLBACK, "Someone else already decided this claim.", "err");
       await sql`update listings set owner_wp_user = coalesce(${c.wp_user}, owner_wp_user), verified_at = to_char(now(), 'YYYY-MM-DD') where wp_id = ${c.listing_wp_id}`;
       await audit(staff, { action: "listing.verify", type: "listing", id: c.listing_wp_id, reason: `Claim ${id} approved`, before: l, after: { owner_wp_user: c.wp_user, verified: true } });
+    } else {
+      await sql`update listing_claims set status = ${status}, decision_reason = ${reason}, decided_at = ${status === "rejected" ? new Date().toISOString() : null} where id = ${id}`;
     }
     after = { status };
   } else if (type === "listing") {
@@ -85,16 +118,49 @@ export async function decide(form: FormData) {
     before = f;
     await sql`update moderation_flags set status = ${status}, reviewed_by = ${staff.id}, reviewed_at = now() where id = ${id}`;
     after = { status };
+  } else if (type === "advert" || type === "dirsub") {
+    // Review status only. Payment and fulfillment are separate fields and are not changed here.
+    const status = { approve: "approved", changes: "changes_requested", reject: "rejected", reopen: "pending" }[decision]!;
+    const [o] = (await sql`select review_status, payment_state, fulfillment from service_orders where id = ${id}`) as { review_status: string; payment_state: string; fulfillment: string }[];
+    if (!o) done(form, FALLBACK, "That order no longer exists.", "err");
+    before = o;
+    await sql`update service_orders set review_status = ${status}, decision_reason = ${reason}, decided_at = ${["approved", "rejected"].includes(status) ? new Date().toISOString() : null} where id = ${id}`;
+    after = { review_status: status, payment_state: o.payment_state, fulfillment: o.fulfillment };
   }
 
   await audit(staff, { action: `queue.${decision}`, type, id, reason, before, after });
+  if (internal) await addNote(staff, type, id, internal);
+  let sent = "";
   if (message) {
-    // The new app has no email provider yet, so the message is recorded on the case, not sent. Say so plainly.
-    await addNote(staff, type, id, `Message for submitter (not sent: email isn't connected on the new site yet):\n${message}`);
+    const to = await submitterOf(type, id);
+    if (!to?.email) {
+      await addNote(staff, type, id, `Message for the submitter could not be addressed (no email on the record):\n${message}`);
+      sent = " No email address is on this record, so the message was saved as a note.";
+    } else {
+      const r = await queueMessage(staff, { toUserId: to.userId, toAddress: to.email, subject: `Your ${QUEUE_TYPES[type].label.toLowerCase()} on Tokunbo Central`, body: message, objectType: type, objectId: id });
+      sent = ` ${outboxSummary(r)}`;
+    }
   }
   if (decision !== "reopen") await sql`update admin_work set waiting_on_submitter = ${decision === "changes"}, version = version + 1, updated_at = now() where object_type = ${type} and object_id = ${id}`;
   revalidatePath(FALLBACK);
-  done(form, FALLBACK, `${rule.label}.${message ? " Your message was saved on the case; email sending isn't connected yet." : ""}`);
+  const refund = decision === "reject" && (type === "advert" || type === "dirsub") && ((await sql`select 1 from service_orders where id = ${id} and payment_state = 'paid'`) as unknown[]).length
+    ? " This order was paid: open a refund request in Finance under the refund policy." : "";
+  done(form, FALLBACK, `${rule.label}.${sent}${refund}`);
+}
+
+/** Tick or untick a manual checklist item. Automatic checks can't be ticked. */
+export async function toggleCheck(form: FormData) {
+  const { type, id } = target(form);
+  const staff = await assertCap(QUEUE_TYPES[type].cap as Cap);
+  const key = String(form.get("check") ?? "");
+  const checks = await checksFor(type, id);
+  const c = checks.find((x) => x.key === key && x.manual);
+  if (!c) done(form, FALLBACK, "Unknown check.", "err");
+  if (c.ok) await sql`delete from admin_checks where object_type = ${type} and object_id = ${id} and check_key = ${key}`;
+  else await sql`insert into admin_checks (object_type, object_id, check_key, checked_by) values (${type}, ${id}, ${key}, ${staff.id}) on conflict do nothing`;
+  await audit(staff, { action: c.ok ? "check.clear" : "check.confirm", type, id, after: { check: key } });
+  revalidatePath(FALLBACK);
+  done(form, FALLBACK, c.ok ? "Check cleared." : "Check confirmed.");
 }
 
 export async function assign(form: FormData) {
