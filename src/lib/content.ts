@@ -199,6 +199,9 @@ const PUBLIC_ROWS = new Set(["services", "listing source", "website", "hours", "
 export function gateContacts(html: string) {
   let h = html.replace(/<tr>\s*<td>([^<]*)<\/td>[\s\S]*?<\/tr>/gi, (row, label: string) => (PUBLIC_ROWS.has(label.trim().toLowerCase()) ? row : ""));
   h = h.replace(/<a\b[^>]*href="(?:tel|mailto):[^"]*"[^>]*>[\s\S]*?<\/a>/gi, "");
+  // "Get directions" links carry the street address in the query; the page keeps a map link by coordinates instead.
+  h = h.replace(/<a\b[^>]*href="https?:\/\/(?:www\.)?google\.[^"]*\/maps[^"]*"[^>]*>[\s\S]*?<\/a>/gi, "");
+  h = h.replace(/<p[^>]*>\s*<\/p>/gi, "");
   h = h.replace(/<table>\s*<tbody>\s*<\/tbody>\s*<\/table>/gi, "");
   return h;
 }
