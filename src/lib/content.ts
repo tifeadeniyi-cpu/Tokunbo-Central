@@ -76,22 +76,41 @@ export function leadParagraphs(raw: string) {
 export type DirectoryKind = "business" | "church" | "mosque";
 export const PAGE_SIZE = 24;
 
-export async function searchListings(kind: DirectoryKind, f: { q: string; category: string; country: string; page: number }) {
+/** Parses "lat,lon" (the live site's ?near= format). Coordinates are rounded to 2 decimals, about 1 km. */
+export function parseNear(v: string | undefined) {
+  const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec((v ?? "").trim());
+  if (!m) return null;
+  const lat = Math.round(Number(m[1]) * 100) / 100, lon = Math.round(Number(m[2]) * 100) / 100;
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+export async function searchListings(kind: DirectoryKind, f: { q: string; category: string; country: string; page: number; near?: { lat: number; lon: number } | null }) {
   const like = `%${f.q}%`;
   const cat = `%${f.category}%`;
   const offset = (Math.max(1, f.page) - 1) * PAGE_SIZE;
+  const lat = f.near?.lat ?? null, lon = f.near?.lon ?? null;
   const rows = (await sql`
     select l.wp_id::text, l.directory::text, l.path, l.name, l.category, l.city, l.state, l.country, l.blurb,
       coalesce(m.source_url, (select mm.source_url from media mm where mm.attached_to = l.wp_id order by mm.wp_id limit 1)) as cover,
+      case when ${lat}::float8 is null or l.lat is null then null else
+        6371 * 2 * asin(sqrt(power(sin(radians(l.lat - ${lat}::float8) / 2), 2)
+          + cos(radians(${lat}::float8)) * cos(radians(l.lat)) * power(sin(radians(l.lon - ${lon}::float8) / 2), 2))) end as dist_km,
       count(*) over()::int as total
     from listings l left join media m on m.wp_id = l.featured_media_wp
     where l.directory = ${kind}::directory_kind and l.status = 'publish'
       and (${f.q} = '' or l.name ilike ${like} or l.city ilike ${like} or l.category ilike ${like} or l.blurb ilike ${like})
       and (${f.category} = '' or l.category ilike ${cat})
       and (${f.country} = '' or l.country = ${f.country})
-    order by l.name
-    limit ${PAGE_SIZE} offset ${offset}`) as { wp_id: string; directory: string; path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null; total: number }[];
+    order by dist_km asc nulls last, l.name
+    limit ${PAGE_SIZE} offset ${offset}`) as { wp_id: string; directory: string; path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null; dist_km: number | null; total: number }[];
   return { rows, total: rows[0]?.total ?? 0 };
+}
+
+/** Every mapped listing in a directory, for the hub map (name, city and coordinates only). */
+export async function mapPoints(kind: DirectoryKind) {
+  return (await sql`
+    select name, city, lat, lon, path from listings
+    where directory = ${kind}::directory_kind and status = 'publish' and lat is not null and lon is not null`) as { name: string; city: string; lat: number; lon: number; path: string }[];
 }
 
 export async function directoryFacets(kind: DirectoryKind) {

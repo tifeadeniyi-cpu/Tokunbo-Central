@@ -1,5 +1,7 @@
 import { sql } from "@/lib/db";
-import { directoryFacets, leadParagraphs, searchListings, PAGE_SIZE, type DirectoryKind } from "@/lib/content";
+import { directoryFacets, leadParagraphs, parseNear, searchListings, PAGE_SIZE, type DirectoryKind } from "@/lib/content";
+import { NearMe } from "@/components/NearMe";
+import { DirMap } from "@/components/DirMap";
 import { ListingGrid, Pager } from "@/components/Cards";
 
 export const HUBS = {
@@ -8,7 +10,7 @@ export const HUBS = {
   mosque: { pageId: 2054, path: "/directory/mosques/", title: "Mosque Directory", noun: "mosques", cta: { href: "/list-your-business/", label: "Add your mosque" } },
 } as const;
 
-export type HubParams = { q?: string; category?: string; country?: string; page?: string };
+export type HubParams = { q?: string; category?: string; country?: string; page?: string; near?: string };
 
 async function hubIntro(kind: DirectoryKind) {
   const r = (await sql`select content_raw from pages where wp_id = ${HUBS[kind].pageId}`) as { content_raw: string }[];
@@ -22,6 +24,7 @@ export default async function DirectoryHub({ kind, params }: { kind: DirectoryKi
     category: (params.category ?? "").slice(0, 80),
     country: (params.country ?? "").slice(0, 60),
     page: Math.max(1, Number(params.page) || 1),
+    near: parseNear(params.near),
   };
   const [intro, facets, { rows, total }] = await Promise.all([hubIntro(kind), directoryFacets(kind), searchListings(kind, f)]);
   const filtered = Boolean(f.q || f.category || f.country);
@@ -37,6 +40,7 @@ export default async function DirectoryHub({ kind, params }: { kind: DirectoryKi
         <div><b>{facets.countries.length}</b><span>countries</span></div>
         <a className="btn" href={hub.cta.href}>{hub.cta.label} →</a>
       </div>
+      <DirMap kind={kind} />
 
       {kind === "business" && (
         <div className="dir-links">
@@ -56,12 +60,14 @@ export default async function DirectoryHub({ kind, params }: { kind: DirectoryKi
           {facets.countries.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <button type="submit">Search</button>
+        {f.near && <input type="hidden" name="near" value={`${f.near.lat},${f.near.lon}`} />}
         {filtered && <a href={hub.path}>Clear</a>}
       </form>
+      <NearMe base={hub.path} active={Boolean(f.near)} />
 
-      <p className="meta">{filtered ? `${total.toLocaleString()} ${hub.noun} match` : `Showing all ${total.toLocaleString()} ${hub.noun}`}</p>
+      <p className="meta">{filtered ? `${total.toLocaleString()} ${hub.noun} match` : `Showing all ${total.toLocaleString()} ${hub.noun}`}{f.near ? ", nearest first" : ""}</p>
       {rows.length ? <ListingGrid rows={rows} /> : <p>Nothing matches yet. Try a nearby city or a broader search.</p>}
-      <Pager base={hub.path} params={{ q: f.q, category: f.category, country: f.country }} page={f.page} total={total} size={PAGE_SIZE} />
+      <Pager base={hub.path} params={{ q: f.q, category: f.category, country: f.country, near: f.near ? `${f.near.lat},${f.near.lon}` : "" }} page={f.page} total={total} size={PAGE_SIZE} />
     </div>
   );
 }

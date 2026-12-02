@@ -152,3 +152,8 @@ h1, h2, h3, h4 { font-family: var(--heading); color: var(--forest); line-height:
 .card .photo .ill { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: .68rem; border-radius: 4px; padding: 2px 7px; }
 .card .photo .initial { position: absolute; inset: 0; display: grid; place-items: center; font: 700 3rem "Playfair Display", serif; color: var(--sage); }
 .article .dek { font-size: 1.15rem; color: var(--forest); margin: 0 0 .6rem; }
+
+.dir-map { height: clamp(240px, 34vw, 380px); background: var(--forest); border-radius: 12px; margin: 0 0 18px; }
+.near-note { margin: 0 0 12px; font-size: .9rem; color: var(--muted); }
+.near-btn { background: none; border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; color: var(--sage); cursor: pointer; }
+.jvm-tooltip { font-family: Montserrat, sans-serif !important; background: var(--forest) !important; color: var(--ivory) !important; border-radius: 8px !important; padding: .4rem .6rem !important; font-size: .8rem !important; }
