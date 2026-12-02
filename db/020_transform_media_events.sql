@@ -15,7 +15,7 @@ on conflict (wp_id) do update set path=excluded.path, source_url=excluded.source
 insert into venues (wp_id, name, slug, address, city, state, zip, country, lat, lon, website, phone, meta)
 select wp_id, coalesce(data->>'venue',''), coalesce(data->>'slug',''), coalesce(data->>'address',''), coalesce(data->>'city',''),
   coalesce(data->>'stateprovince', data->>'province', data->>'state', ''), coalesce(data->>'zip',''), coalesce(data->>'country',''),
-  nullif(data->'geo_lat'::text,'null')::float8, nullif(data->'geo_lng'::text,'null')::float8,
+  case when data->>'geo_lat' ~ '^-?[0-9.]+$' then (data->>'geo_lat')::float8 end, case when data->>'geo_lng' ~ '^-?[0-9.]+$' then (data->>'geo_lng')::float8 end,
   coalesce(data->>'website',''), coalesce(data->>'phone',''), jsonb_build_object('url', data->>'url', 'show_map', data->'show_map')
 from staging.wp_raw where kind='tribe_venue_v1'
 on conflict (wp_id) do update set name=excluded.name, slug=excluded.slug, address=excluded.address, city=excluded.city, state=excluded.state,
