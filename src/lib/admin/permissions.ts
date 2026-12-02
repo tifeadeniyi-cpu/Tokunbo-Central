@@ -9,7 +9,7 @@ import { sql } from "@/lib/db";
 export const CAPS = [
   "portal.view",
   "queue.review", "queue.assign",
-  "members.view", "members.suspend", "members.pii",
+  "members.view", "members.suspend", "members.pii", "members.view_as",
   "community.moderate",
   "support.handle",
   "content.edit", "content.publish",
@@ -25,13 +25,13 @@ export type Cap = (typeof CAPS)[number];
 
 export const PRESETS = {
   owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => c !== "icount.view") as Cap[] },
-  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "community.moderate", "support.handle", "directory.manage", "finance.view", "tokens.view", "audit.view"] },
+  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "finance.view", "tokens.view", "audit.view"] },
   editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish"] },
   moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend"] },
   marketplace: { label: "Marketplace Manager", caps: ["portal.view", "queue.review", "queue.assign", "directory.manage"] },
   growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage"] },
   finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view"] },
-  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view"] },
+  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as"] },
   privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view"] },
   technical: { label: "Technical Administrator", caps: ["portal.view", "settings.system", "audit.view"] },
 } satisfies Record<string, { label: string; caps: Cap[] }>;
