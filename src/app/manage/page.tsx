@@ -6,7 +6,7 @@ import { money, ago, dueLabel, when, day } from "@/lib/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Flash } from "@/lib/admin/work";
 
-export const metadata: Metadata = { title: "Command Center" };
+export const metadata: Metadata = { title: "Dashboard" };
 
 const RANGES = { "7": "Last 7 days", "30": "Last 30 days", "90": "Last 90 days" } as const;
 // Refresh schedule of each feed the new app builds (src/lib/feeds); a feed is stale at twice its interval.
@@ -14,31 +14,43 @@ const FEEDS: Record<string, { label: string; every: number }> = {
   markets: { label: "Markets (stocks)", every: 15 * 60 }, "diaspora-feed": { label: "Diaspora news", every: 3600 },
   fashion: { label: "Fashion feed", every: 6 * 3600 }, music: { label: "Music feed", every: 12 * 3600 },
 };
-const TYPE_ICON: Record<string, string> = { claim: "book", listing: "book", review: "star", story: "file", forum: "chat", flag: "shield" };
+const TYPE_ICON: Record<string, string> = { claim: "book", listing: "book", review: "star", story: "file", forum: "chat", flag: "shield", advert: "megaphone", dirsub: "book" };
 
-export default async function CommandCenter({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string; denied?: string; ok?: string; err?: string }> }) {
+export default async function CommandCenter({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string; q?: string; denied?: string; ok?: string; err?: string }> }) {
   const staff = await requireCap("portal.view", "/manage/");
   const sp = await searchParams;
   const range = (sp.range && sp.range in RANGES ? sp.range : "30") as keyof typeof RANGES;
-  const tab = ["today", "mine", "team", "activity"].includes(sp.tab ?? "") ? sp.tab! : "today";
+  const tab = ["today", "team", "activity"].includes(sp.tab ?? "") ? sp.tab! : "today";
+  const qtab = ["all", "mine", "overdue"].includes(sp.q ?? "") ? sp.q! : "all";
   const days = Number(range);
   const types = (Object.keys(QUEUE_TYPES) as QueueType[]).filter((t) => staff.caps.has(QUEUE_TYPES[t].cap));
   const seeQueue = can(staff, "queue.review") && types.length > 0;
   const seeMoney = can(staff, "finance.view");
 
-  const [counts, queue, revenue, unfulfilled, active, scheduled, events, feeds, activity, workload] = await Promise.all([
+  const [counts, queue, revenue, unfulfilled, active, scheduled, events, feeds, activity, attention, workload] = await Promise.all([
     seeQueue ? queueCounts(staff.id, types) : null,
-    seeQueue ? queueList({ tab: tab === "mine" ? "mine" : "all", me: staff.id, types, page: 1 }) : null,
+    seeQueue ? queueList({ tab: qtab, me: staff.id, types, page: 1 }) : null,
     seeMoney ? (sql`select product_type, currency, sum(amount_minor)::bigint gross,
         sum(case when refund_state = 'refunded' then amount_minor else 0 end)::bigint refunded, count(*)::int n
       from payments where paid_at > now() - make_interval(days => ${days}) group by 1, 2 order by gross desc` as unknown as Promise<{ product_type: string; currency: string; gross: number; refunded: number; n: number }[]>) : [],
     seeMoney ? (sql`select count(*)::int n from payments where amount_minor > 0 and fulfillment in ('unfulfilled','in_progress') and refund_state = 'none'` as unknown as Promise<{ n: number }[]>) : [],
     can(staff, "members.view") ? (sql`select count(distinct "userId")::int n from session where "updatedAt" > now() - make_interval(days => ${days})` as unknown as Promise<{ n: number }[]>) : [],
-    sql`select title, path, published_at from posts where status = 'future' order by published_at limit 3` as unknown as Promise<{ title: string; path: string; published_at: string }[]>,
+    sql`select p.wp_id, p.title, coalesce(e.scheduled_for, p.published_at) at, coalesce(e.workflow, 'scheduled') workflow from posts p left join editorial_items e on e.source = 'post' and e.ref = p.wp_id::text
+      where (p.status = 'future' or e.workflow = 'scheduled' or (e.scheduled_for is not null and e.workflow in ('approved','in_review','draft'))) and p.status <> 'publish' and coalesce(e.scheduled_for, p.published_at) > now() - interval '1 day'
+      order by 3 limit 4` as unknown as Promise<{ wp_id: number; title: string; at: string; workflow: string }[]>,
     sql`select title, path, starts_at from events where status = 'publish' and starts_at > now() order by starts_at limit 2` as unknown as Promise<{ title: string; path: string; starts_at: string }[]>,
     sql`select key, updated_at, extract(epoch from now() - updated_at)::int age from feed_cache` as unknown as Promise<{ key: string; updated_at: string; age: number }[]>,
     can(staff, "audit.view") || tab === "activity" ? (sql`select at, actor_label, action, object_type, object_id, reason from admin_audit
       where ${can(staff, "audit.view")} or actor_id = ${staff.id} order by at desc limit 15` as unknown as Promise<{ at: string; actor_label: string; action: string; object_type: string; object_id: string; reason: string }[]>) : [],
+    sql`select
+        (select count(*)::int from posts p left join editorial_items e on e.source = 'post' and e.ref = p.wp_id::text
+          where p.status <> 'publish' and coalesce(e.workflow, '') <> 'archived' and coalesce(e.consent_ref, '') = ''
+            and exists (select 1 from post_terms pt join terms t on t.wp_id = pt.term_wp_id and t.taxonomy = pt.taxonomy where pt.post_wp_id = p.wp_id and pt.taxonomy = 'category' and t.name ~* 'spotlight|community voices|reader')) consent,
+        (select count(*)::int from service_orders where review_status = 'approved' and fulfillment in ('not_started','scheduled') and not is_test) unfulfilled_orders,
+        (select count(*)::int from admin_messages where status in ('not_sent','failed') and created_at > now() - interval '7 days') undelivered,
+        (select count(*)::int from support_messages where status in ('new','open','waiting') and (topic ilike '%privacy%' or subject ~* 'privacy|delete my|my data')) privacy,
+        (select count(*)::int from media where blob_url is null) media_on_wp, (select count(*)::int from media) media_total,
+        (select count(*)::int from posts where status = 'publish' and path like '/?%') bad_paths` as unknown as Promise<{ consent: number; unfulfilled_orders: number; undelivered: number; privacy: number; media_on_wp: number; media_total: number; bad_paths: number }[]>,
     tab === "team" && can(staff, "queue.assign") ? (sql`select coalesce(u.name, 'Unassigned') who, count(*)::int n from admin_work w left join "user" u on u.id = w.assignee_id group by 1 order by n desc` as unknown as Promise<{ who: string; n: number }[]>) : [],
   ]);
 
@@ -47,12 +59,19 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
   const net = [...byCur.entries()];
   const maxGross = Math.max(1, ...revenue.map((r) => Number(r.gross)));
   const unf = unfulfilled[0]?.n ?? 0;
+  const att = attention[0]!;
+  const create: [string, string, string][] = [
+    ...(can(staff, "content.edit") ? [["/manage/content/?new=1", "Article", "file"]] as [string, string, string][] : []),
+    ...(can(staff, "community.moderate") ? [["/manage/community/?new=announcement", "Community announcement", "megaphone"]] as [string, string, string][] : []),
+    ...(can(staff, "directory.manage") ? [["/manage/directory/?new=listing", "Directory listing", "book"]] as [string, string, string][] : []),
+    ...(can(staff, "support.handle") ? [["/manage/support/?tab=replies", "Saved reply", "chat"], ["/manage/support/?tab=help", "Help article", "headset"]] as [string, string, string][] : []),
+  ];
 
   return (
     <>
       <div className="adm-head">
         <div>
-          <h1>Command Center</h1>
+          <h1>Dashboard</h1>
           <p>What needs attention, who owns it, and what is due.</p>
         </div>
         <div className="actions">
@@ -63,7 +82,12 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
             </select>
             <button className="btn-a ghost">Apply</button>
           </form>
-          {seeQueue && <a className="btn-a" href="/manage/inbox/">Open Approval Inbox <Icon name="arrow" size={16} /></a>}
+          {create.length > 0 && (
+            <details className="menu">
+              <summary className="btn-a"><Icon name="plus" size={18} /> Create new</summary>
+              <div className="menu-pop right">{create.map(([href, label, ic]) => <a key={href} href={href}><Icon name={ic} size={16} /> {label}</a>)}</div>
+            </details>
+          )}
         </div>
       </div>
       {sp.denied && <div className="flash err" role="alert">You don&apos;t have permission for that workspace ({sp.denied}). Ask an owner to add the right role in Settings.</div>}
@@ -108,7 +132,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       ))}
 
       <nav className="tabs" aria-label="Command Center views">
-        {[["today", "Today"], ["mine", "My work"], ["team", "Team workload"], ["activity", "Activity"]].map(([k, l]) => (
+        {[["today", "Today"], ["team", "Team workload"], ["activity", "Activity"]].map(([k, l]) => (
           <a key={k} href={`/manage/?tab=${k}&range=${range}`} aria-current={tab === k ? "page" : undefined}>{l}</a>
         ))}
       </nav>
@@ -136,15 +160,18 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
         <div className="grid g-wide">
           {seeQueue && queue && (
             <section className="panel">
-              <div className="panel-h"><h2>{tab === "mine" ? "My work" : "Priority work queue"}</h2><a href={`/manage/inbox/${tab === "mine" ? "?tab=mine" : ""}`}>View all →</a></div>
-              {queue.rows.length === 0 ? <div className="empty"><b>{tab === "mine" ? "Nothing is assigned to you." : "The queue is empty."}</b>New submissions, claims and flagged posts land here.</div> : (
+              <div className="panel-h"><h2>Priority work queue</h2><a href={`/manage/inbox/${qtab === "all" ? "" : `?tab=${qtab}`}`}>View all →</a></div>
+              <nav className="seg" aria-label="Queue filter" style={{ marginBottom: 10 }}>
+                {[["all", `All (${counts?.open ?? 0})`], ["mine", `Assigned to me (${counts?.mine ?? 0})`], ["overdue", `Overdue (${counts?.overdue ?? 0})`]].map(([k, l]) => <a key={k} href={`/manage/?range=${range}${k === "all" ? "" : `&q=${k}`}`} aria-current={qtab === k ? "page" : undefined}>{l}</a>)}
+              </nav>
+              {queue.rows.length === 0 ? <div className="empty"><b>{qtab === "mine" ? "Nothing is assigned to you." : qtab === "overdue" ? "Nothing is overdue." : "The queue is empty."}</b>New submissions, claims, orders and flagged posts land here.</div> : (
                 <div className="tbl-wrap"><table className="tbl">
                   <thead><tr><th>Item</th><th>Team</th><th>Due</th><th>Status</th><th></th></tr></thead>
                   <tbody>{queue.rows.slice(0, 6).map((r) => {
                     const d = dueLabel(r.due_at);
                     return (
                       <tr key={r.type + r.id}>
-                        <td><span style={{ display: "flex", gap: 10 }}><span className="avatar sm" aria-hidden><Icon name={TYPE_ICON[r.type]!} size={14} /></span>
+                        <td><span style={{ display: "flex", gap: 10 }}><span className="avatar sm" aria-hidden><Icon name={TYPE_ICON[r.type] ?? "inbox"} size={14} /></span>
                           <span><a className="ttl" href={`/manage/inbox/?open=${r.type}:${r.id}`}>{r.title}</a><span className="sub">{QUEUE_TYPES[r.type].label} · {ago(r.received_at)}</span></span></span></td>
                         <td>{QUEUE_TYPES[r.type].team}</td>
                         <td className={d.tone === "bad" ? "t-bad" : d.tone === "warn" ? "t-warn" : "muted"}>{d.text}</td>
@@ -160,7 +187,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
           {seeMoney && (
             <section className="panel">
               <div className="panel-h"><h2>Revenue by product</h2></div>
-              <p className="muted small" style={{ marginTop: -8 }}>Gross, per currency · {RANGES[range].toLowerCase()} · never summed across currencies</p>
+              <p className="muted small" style={{ marginTop: -8 }}>Gross = what customers paid, before refunds and Stripe fees. Net (top card) = gross minus refunds. Per currency, never summed across currencies · {RANGES[range].toLowerCase()}</p>
               {revenue.length === 0 ? <div className="empty"><b>No payments in this period.</b>Payments appear when Stripe confirms a checkout.</div> : (
                 <ul className="list">{revenue.map((r) => (
                   <li key={r.product_type + r.currency}>
@@ -179,13 +206,13 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       {tab === "today" && (
         <div className="grid g2">
           <section className="panel">
-            <div className="panel-h"><h2>Publishing &amp; delivery</h2>{can(staff, "content.edit") && <a href="/manage/editorial/?tab=scheduled">Open calendar →</a>}</div>
-            {scheduled.length + events.length === 0 ? <div className="empty"><b>Nothing scheduled.</b>Scheduled posts and upcoming events show here.</div> : (
-              <ul className="list">
-                {scheduled.map((p) => <li key={p.path}><span className="ico"><Icon name="file" /></span><span className="grow"><b dangerouslySetInnerHTML={{ __html: p.title }} /><span>Scheduled article</span></span><span className="pill warn">{day(p.published_at)}</span></li>)}
-                {events.map((e) => <li key={e.path}><span className="ico"><Icon name="calendar" /></span><span className="grow"><b dangerouslySetInnerHTML={{ __html: e.title }} /><span>Upcoming event</span></span><span className="pill">{day(e.starts_at)}</span></li>)}
-              </ul>
-            )}
+            <div className="panel-h"><h2>Publishing &amp; delivery</h2>{can(staff, "content.edit") && <a href="/manage/content/?view=calendar">Open calendar →</a>}</div>
+            <ul className="list">
+              {scheduled.map((p) => <li key={p.wp_id}><span className="ico"><Icon name="file" /></span><span className="grow"><a href={`/manage/content/?type=article&open=post:${p.wp_id}`}><b dangerouslySetInnerHTML={{ __html: p.title }} /></a><span>{p.workflow === "scheduled" ? "Scheduled article" : `Planned · ${p.workflow.replace("_", " ")}`}</span></span><span className={`pill ${p.workflow === "scheduled" ? "" : "warn"}`}>{day(p.at)}</span></li>)}
+              {events.map((e) => <li key={e.path}><span className="ico"><Icon name="calendar" /></span><span className="grow"><b dangerouslySetInnerHTML={{ __html: e.title }} /><span>Upcoming event</span></span><span className="pill">{day(e.starts_at)}</span></li>)}
+              <li><span className="ico"><Icon name="user" /></span><span className="grow"><b>Spotlights awaiting consent</b><span>Unpublished reader and spotlight stories with no consent record</span></span>{att.consent ? <a className="pill warn" href="/manage/content/?type=article&status=draft">{att.consent}</a> : <span className="pill ok">0</span>}</li>
+              <li><span className="ico"><Icon name="megaphone" /></span><span className="grow"><b>Approved orders not yet delivered</b><span>Promotions and listing orders approved but not marked delivered</span></span>{att.unfulfilled_orders ? <a className="pill warn" href="/manage/inbox/?type=advert&tab=completed">{att.unfulfilled_orders}</a> : <span className="pill ok">0</span>}</li>
+            </ul>
           </section>
           <section className="panel">
             <div className="panel-h"><h2>Platform attention</h2>{can(staff, "settings.system") && <a href="/manage/settings/?tab=health">System health →</a>}</div>
@@ -199,6 +226,9 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
                     <span className={`pill ${stale ? "warn" : "ok"}`}>{stale ? "Check freshness" : "Fresh"}</span></li>
                 );
               })}
+              <li><span className="ico"><Icon name="mail" /></span><span className="grow"><b>Undelivered messages</b><span>Last 7 days: not sent or failed</span></span>{att.undelivered ? <a className="pill warn" href="/manage/support/?tab=delivery">{att.undelivered}</a> : <span className="pill ok">0</span>}</li>
+              <li><span className="ico"><Icon name="lock" /></span><span className="grow"><b>Privacy and data requests</b><span>Open support cases asking about personal data</span></span>{att.privacy ? <a className="pill warn" href="/manage/members/?tab=requests">{att.privacy}</a> : <span className="pill ok">0</span>}</li>
+              <li><span className="ico"><Icon name="image" /></span><span className="grow"><b>Import status</b><span>{att.media_on_wp} of {att.media_total} files still served from WordPress · {att.bad_paths} published articles without a clean address</span></span><span className={`pill ${att.bad_paths ? "warn" : "muted"}`}>{att.bad_paths ? "Check" : "Until cutover"}</span></li>
               <li><span className="ico"><Icon name="card" /></span><span className="grow"><b>Payment callbacks</b><span>Stripe webhooks still land on WordPress until payments move to the new app</span></span><span className="pill muted">On WordPress</span></li>
               {can(staff, "icount.view") || can(staff, "settings.system") ? (
                 <li><span className="ico"><Icon name="layers" /></span><span className="grow"><b>iCount publication policy</b><span>Groups under the threshold are hidden in every aggregate</span></span><a className="pill warn" href="/manage/icount/?tab=policy">Review required</a></li>
@@ -211,8 +241,10 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       <section className="panel quick">
         <h2>Quick actions</h2>
         {seeQueue && <a className="btn-a ghost" href="/manage/inbox/"><Icon name="inbox" size={18} /> Review submissions</a>}
-        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/stories/"><Icon name="file" size={18} /> Story submissions</a>}
-        {can(staff, "community.moderate") && <a className="btn-a ghost" href="/manage/community/"><Icon name="shield" size={18} /> Moderate community</a>}
+        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/content/?new=1"><Icon name="pencil" size={18} /> Write an article</a>}
+        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/content/media/?alt=missing"><Icon name="image" size={18} /> Fix missing alt text</a>}
+        {can(staff, "community.moderate") && <a className="btn-a ghost" href="/manage/community/?tab=reports"><Icon name="flag" size={18} /> Review reports</a>}
+        {can(staff, "members.view") && <a className="btn-a ghost" href="/manage/members/?tab=new"><Icon name="users" size={18} /> New members</a>}
         {can(staff, "support.handle") && <a className="btn-a ghost" href="/manage/support/"><Icon name="headset" size={18} /> Open support</a>}
       </section>
     </>
