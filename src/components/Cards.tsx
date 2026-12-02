@@ -1,7 +1,7 @@
 import { coverPath, stripTags } from "@/lib/content";
 
 type PostRow = { path: string; title: string; excerpt_html: string; published_at: string | null; cover: string | null; category: string | null };
-type ListingRow = { path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null };
+type ListingRow = { wp_id: string; directory: string; path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null };
 
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
@@ -30,11 +30,18 @@ export function ListingGrid({ rows }: { rows: ListingRow[] }) {
   return (
     <div className="grid3">
       {rows.map((l) => {
-        const cover = coverPath(l.cover);
+        const own = coverPath(l.cover);
+        // Same stock pictures the live directory uses for churches and mosques without a photo.
+        const stock = !own && (l.directory === "church" || l.directory === "mosque")
+          ? `/wp-content/uploads/2026/10/tokunbo-${l.directory}-${l.directory === "church" ? "c" : "m"}${1 + (Number(l.wp_id) % 7)}.jpg`
+          : null;
+        const cover = own ?? stock;
         const where = [l.city, l.state, l.country].filter(Boolean).join(", ");
         return (
           <a key={l.path} className="card" href={l.path}>
-            <div className="photo" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
+            <div className="photo" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+              {stock ? <span className="ill">Illustrative photo</span> : !cover ? <span className="initial">{l.name.replace(/&[^;]+;/g, "").trim().charAt(0)}</span> : null}
+            </div>
             <div className="ct">
               {l.category && <p className="eyebrow">{l.category}</p>}
               <h3 dangerouslySetInnerHTML={{ __html: l.name }} />

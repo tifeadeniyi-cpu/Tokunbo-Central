@@ -81,7 +81,7 @@ export async function searchListings(kind: DirectoryKind, f: { q: string; catego
   const cat = `%${f.category}%`;
   const offset = (Math.max(1, f.page) - 1) * PAGE_SIZE;
   const rows = (await sql`
-    select l.path, l.name, l.category, l.city, l.state, l.country, l.blurb,
+    select l.wp_id::text, l.directory::text, l.path, l.name, l.category, l.city, l.state, l.country, l.blurb,
       coalesce(m.source_url, (select mm.source_url from media mm where mm.attached_to = l.wp_id order by mm.wp_id limit 1)) as cover,
       count(*) over()::int as total
     from listings l left join media m on m.wp_id = l.featured_media_wp
@@ -90,7 +90,7 @@ export async function searchListings(kind: DirectoryKind, f: { q: string; catego
       and (${f.category} = '' or l.category ilike ${cat})
       and (${f.country} = '' or l.country = ${f.country})
     order by l.name
-    limit ${PAGE_SIZE} offset ${offset}`) as { path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null; total: number }[];
+    limit ${PAGE_SIZE} offset ${offset}`) as { wp_id: string; directory: string; path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null; total: number }[];
   return { rows, total: rows[0]?.total ?? 0 };
 }
 
@@ -188,4 +188,17 @@ export function eventWhen(startsAt: string, endsAt: string | null, tz: string, a
   if (allDay) return e && d.format(e) !== d.format(s) ? `${d.format(s)} to ${d.format(e)}` : d.format(s);
   if (!e) return `${d.format(s)}, ${t.format(s)}`;
   return d.format(e) === d.format(s) ? `${d.format(s)}, ${t.format(s)} to ${t.format(e)}` : `${d.format(s)}, ${t.format(s)} to ${d.format(e)}, ${t.format(e)}`;
+}
+
+/**
+ * The live site shows a listing's phone, email and exact address only to signed-in members
+ * (snippet "TC: Business listing page redesign"). Until members sign in here, drop those details:
+ * keep only the table rows below, and remove any tel:/mailto: links left in the text.
+ */
+const PUBLIC_ROWS = new Set(["services", "listing source", "website", "hours", "prayer times", "instagram", "facebook", "social", "profile", "areas served", "happy hour", "catering"]);
+export function gateContacts(html: string) {
+  let h = html.replace(/<tr>\s*<td>([^<]*)<\/td>[\s\S]*?<\/tr>/gi, (row, label: string) => (PUBLIC_ROWS.has(label.trim().toLowerCase()) ? row : ""));
+  h = h.replace(/<a\b[^>]*href="(?:tel|mailto):[^"]*"[^>]*>[\s\S]*?<\/a>/gi, "");
+  h = h.replace(/<table>\s*<tbody>\s*<\/tbody>\s*<\/table>/gi, "");
+  return h;
 }

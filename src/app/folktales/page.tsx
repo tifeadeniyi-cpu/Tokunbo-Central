@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { listPosts } from "@/lib/content";
 import { PostGrid } from "@/components/Cards";
+import { PAGE_SEO } from "@/lib/seo";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Folktales",
-  description: "Tales by Moonlight: African folktales retold for families at home and abroad, each with its lesson and questions to talk about.",
+  title: { absolute: PAGE_SEO.folktales[0] },
+  description: PAGE_SEO.folktales[1],
+  openGraph: { title: PAGE_SEO.folktales[0], description: PAGE_SEO.folktales[1], url: "/folktales/" },
   alternates: { canonical: "/folktales/" },
 };
 
