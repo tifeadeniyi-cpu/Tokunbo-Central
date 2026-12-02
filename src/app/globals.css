@@ -151,3 +151,4 @@ h1, h2, h3, h4 { font-family: var(--heading); color: var(--forest); line-height:
 .card .photo { position: relative; }
 .card .photo .ill { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: .68rem; border-radius: 4px; padding: 2px 7px; }
 .card .photo .initial { position: absolute; inset: 0; display: grid; place-items: center; font: 700 3rem "Playfair Display", serif; color: var(--sage); }
+.article .dek { font-size: 1.15rem; color: var(--forest); margin: 0 0 .6rem; }

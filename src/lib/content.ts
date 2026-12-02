@@ -181,13 +181,13 @@ export async function getEvent(id: string) {
 /** Formats an event time in the event's own time zone, the way the listing shows it. */
 export function eventWhen(startsAt: string, endsAt: string | null, tz: string, allDay: boolean) {
   const zone = tz && /^[A-Za-z_]+\/[A-Za-z_\/]+$|^UTC$/.test(tz) ? tz : "UTC";
-  const d = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: zone });
-  const t = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone: zone });
+  const d = new Intl.DateTimeFormat("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: zone });
+  const t = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
   const s = new Date(startsAt);
   const e = endsAt ? new Date(endsAt) : null;
   if (allDay) return e && d.format(e) !== d.format(s) ? `${d.format(s)} to ${d.format(e)}` : d.format(s);
-  if (!e) return `${d.format(s)}, ${t.format(s)}`;
-  return d.format(e) === d.format(s) ? `${d.format(s)}, ${t.format(s)} to ${t.format(e)}` : `${d.format(s)}, ${t.format(s)} to ${d.format(e)}, ${t.format(e)}`;
+  if (!e) return `${d.format(s)} · ${t.format(s)}`;
+  return d.format(e) === d.format(s) ? `${d.format(s)} · ${t.format(s)} to ${t.format(e)}` : `${d.format(s)} · ${t.format(s)} to ${d.format(e)}, ${t.format(e)}`;
 }
 
 /**

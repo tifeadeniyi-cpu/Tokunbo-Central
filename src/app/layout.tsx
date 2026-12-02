@@ -6,7 +6,7 @@ import { DEFAULT_OG, ORG_LD, ld } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://tokunbocentral.com"),
-  title: { default: "Tokunbo Central", template: "%s | Tokunbo Central" },
+  title: { default: "Tokunbo Central", template: "%s – Tokunbo Central" },
   description: "A global media, community, and resource platform for Africans in the diaspora.",
   openGraph: { siteName: "Tokunbo Central", locale: "en_US", images: [DEFAULT_OG] },
   twitter: { card: "summary_large_image" },

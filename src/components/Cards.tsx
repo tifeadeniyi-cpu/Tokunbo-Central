@@ -3,7 +3,7 @@ import { coverPath, stripTags } from "@/lib/content";
 type PostRow = { path: string; title: string; excerpt_html: string; published_at: string | null; cover: string | null; category: string | null };
 type ListingRow = { wp_id: string; directory: string; path: string; name: string; category: string; city: string; state: string; country: string; blurb: string; cover: string | null };
 
-const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 export function PostGrid({ rows }: { rows: PostRow[] }) {
   return (
