@@ -13,7 +13,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     union all select path, modified_at from events where status = 'publish' and coalesce(ends_at, starts_at) >= now() - interval '1 day'
     union all select '/category/' || t.slug || '/', null from terms t
       where t.taxonomy = 'category' and exists (select 1 from post_terms pt where pt.taxonomy = 'category' and pt.term_wp_id = t.wp_id)
-    union all select p, null from unnest(array['/blog/', '/events/', '/folktales/']) p`) as { path: string; modified_at: string | null }[];
+    union all select '/community/' || slug || '/', null from forums where not is_cat
+    union all select '/community/' || f.slug || '/' || t.slug || '/', t.last_post_at
+      from forum_topics t join forums f on f.id = t.forum_id where t.status = 'publish' and not t.private
+    union all select p, null from unnest(array['/blog/', '/events/', '/folktales/', '/community/', '/community/recent/']) p`) as { path: string; modified_at: string | null }[];
   const seen = new Set<string>();
   return rows
     .filter((r) => r.path && !seen.has(r.path) && seen.add(r.path))
