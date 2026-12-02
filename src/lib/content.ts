@@ -224,3 +224,18 @@ export function gateContacts(html: string) {
   h = h.replace(/<table>\s*<tbody>\s*<\/tbody>\s*<\/table>/gi, "");
   return h;
 }
+
+/** The contact rows gateContacts() hides, as plain text, for signed-in members only. */
+export function contactRows(raw: string) {
+  const rows: { label: string; text: string; href?: string }[] = [];
+  for (const m of raw.matchAll(/<tr>\s*<td>([^<]*)<\/td>\s*<td>([\s\S]*?)<\/td>\s*<\/tr>/gi)) {
+    const label = m[1]!.trim();
+    if (PUBLIC_ROWS.has(label.toLowerCase())) continue;
+    const text = stripTags(m[2]!.replace(/<br\s*\/?>/gi, ", ")).replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    const mail = /mailto:([^"?]+)/i.exec(m[2]!)?.[1];
+    const phone = /phone/i.test(label) ? text.replace(/[^+\d]/g, "") : "";
+    rows.push({ label, text, href: mail ? `mailto:${mail}` : phone.length >= 7 ? `tel:${phone}` : undefined });
+  }
+  return rows;
+}

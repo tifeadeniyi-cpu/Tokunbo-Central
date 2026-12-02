@@ -28,3 +28,11 @@ Next.js app on Vercel with Neon Postgres, replacing the WordPress site section b
 - Directory listings and hubs `/directory/`, `/directory/churches/`, `/directory/mosques/` (search, category, country)
 - `/events/` (upcoming, search, city, category) and event pages `/event/{slug}/`
 - `/preview/` lists samples with links to the live WordPress version
+
+## Members (phase 3)
+- Better Auth (`src/lib/auth.ts`), tables in `db/040_auth.sql`, members copied by `db/041_import_users.sql`
+  (re-run it before the domain moves to pick up new members and password changes made on WordPress).
+- Members keep their WordPress password: `src/lib/wp-password.ts` checks WordPress 6.8 (`$wp$`), bcrypt and phpass hashes.
+- Sign in with email or username at `/sign-in/`. Sign-up and password reset still go to WordPress for now.
+- Listing phone, email and address are shown to signed-in members only (`/api/listing-contact/`), as on the live site.
+- Env: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (set to https://tokunbocentral.com when the domain moves).

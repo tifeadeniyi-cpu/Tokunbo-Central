@@ -1,4 +1,5 @@
 import { mainMenu, LOGO } from "@/lib/menu";
+import { AccountLink } from "@/components/AccountLink";
 
 export function SiteHeader() {
   return (
@@ -12,7 +13,7 @@ export function SiteHeader() {
           <ul>
             {mainMenu.map((item) => (
               <li key={item.label} className={item.children ? "has-sub" : undefined}>
-                <a href={item.href} className={item.cta ? "tc-cta" : undefined}>{item.label}</a>
+                {item.cta ? <AccountLink /> : <a href={item.href}>{item.label}</a>}
                 {item.children && (
                   <ul className="tc-sub">
                     {item.children.map((c) => (
@@ -29,7 +30,7 @@ export function SiteHeader() {
           <ul>
             {mainMenu.map((item) => (
               <li key={item.label}>
-                <a href={item.href} className={item.cta ? "tc-cta" : undefined}>{item.label}</a>
+                {item.cta ? <AccountLink /> : <a href={item.href}>{item.label}</a>}
                 {item.children && (
                   <ul>{item.children.map((c) => <li key={c.label}><a href={c.href}>{c.label}</a></li>)}</ul>
                 )}

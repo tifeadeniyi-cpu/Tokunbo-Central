@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getListing, blocksToHtml, gateContacts } from "@/lib/content";
 import { sql } from "@/lib/db";
+import { ListingContact } from "@/components/ListingContact";
 import { breadcrumbLd, ld, listingSeo } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -51,9 +52,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         {map && <a href={map} target="_blank" rel="noopener">Map</a>}
       </div>
       <div className="content" dangerouslySetInnerHTML={{ __html: gateContacts(blocksToHtml(raw)) }} />
-      {(l.phone || /<td>(Phone|Email|Address)<\/td>/.test(raw)) && (
-        <p><a className="btn" href={`/sign-in/?redirect_to=${encodeURIComponent(l.path)}`}>Sign in to see phone &amp; email</a></p>
-      )}
+      <ListingContact id={l.wp_id} path={l.path} />
       <aside className="listing-cta">
         <p><strong>Have you used {l.name}?</strong> Recommendations, ratings and tips move to the new site in a later step.</p>
       </aside>
