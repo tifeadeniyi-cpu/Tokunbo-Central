@@ -19,6 +19,8 @@ type SP = Record<string, string | undefined>;
 const TABS: [string, string][] = [["recognition", "Recognition"], ["nominations", "Spotlight nominations"], ["ledger", "Token ledger"], ["redemptions", "Redemptions"], ["referrals", "Referrals"], ["levels", "Status levels"]];
 const LIST_TABS = ["recognition", "nominations", "ledger", "redemptions", "referrals"];
 
+type Kpis = Record<"recog" | "recog_flagged" | "noms" | "redeem" | "redeem_unassigned" | "redeem_due" | "redeem_waiting" | "refund_open" | "referrals" | "issued" | "issued_n" | "entries", number>;
+
 export default async function TokensPage({ searchParams }: { searchParams: Promise<SP> }) {
   const staff = await requireCap("tokens.view", BASE);
   const sp = await searchParams;
@@ -35,7 +37,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
       (select count(*)::int from token_referrals where qualification in ('pending','under_review')) referrals,
       (select coalesce(sum(amount), 0)::int from token_ledger where amount > 0 and kind not in ('refund','adjustment','reversal') and created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') issued,
       (select count(*)::int from token_ledger where amount > 0 and kind not in ('refund','adjustment','reversal') and created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') issued_n,
-      (select count(*)::int from token_ledger) entries`) as Record<string, number>[];
+      (select count(*)::int from token_ledger) entries`) as Kpis[];
   const [recon] = (await sql`select r.ran_at, r.ok, r.summary, u.name from token_reconciliation_runs r left join "user" u on u.id = r.ran_by order by r.ran_at desc limit 1`) as { ran_at: string; ok: boolean; summary: Record<string, number>; name: string | null }[];
   const open = sp.open && /^\d{1,12}$/.test(sp.open) ? sp.open : null;
   const memberOpen = tab === "ledger" && sp.member && /^[0-9A-Za-z_-]{1,64}$/.test(sp.member) && !open ? sp.member : null;

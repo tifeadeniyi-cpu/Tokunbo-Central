@@ -61,7 +61,7 @@ begin
     return query select null::bigint, 'insufficient'::text, v_bal; return;
   end if;
   insert into token_ledger (user_id, kind, ref, amount, note, actor_id, rule_key, rule_version, reverses_id, related_type, related_id)
-    values (p_user, p_kind, p_ref, p_amount, left(p_note, 300), p_actor, p_rule_key, p_rule_version, p_reverses, p_related_type, p_related_id)
+    values (p_user, p_kind, p_ref, p_amount, left(p_note, 300), p_actor, coalesce(p_rule_key, ''), p_rule_version, p_reverses, coalesce(p_related_type, ''), coalesce(p_related_id, ''))
     returning id into v_existing;
   return query select v_existing, 'posted'::text, v_bal + p_amount;
 end $$;
