@@ -21,7 +21,7 @@ export const NAV: NavGroup[] = [
     { key: "content", short: "Content", label: "Content & Media", href: "/manage/content/", cap: "content.edit", status: "live", icon: "file" },
     { key: "directory", label: "Directory", href: "/manage/directory/", cap: "directory.manage", status: "live", icon: "book" },
     { key: "jobs", short: "Jobs", label: "Jobs & Careers", href: "/manage/jobs/", cap: "jobs.view", status: "partial", icon: "briefcase" },
-    { key: "gigs", short: "Gigs", label: "Gigs & Bookings", href: "/manage/m/gigs/", cap: "directory.manage", status: "planned", icon: "calendar-check" },
+    { key: "gigs", short: "Gigs", label: "Gigs & Bookings", href: "/manage/gigs/", cap: "gigs.view", status: "partial", icon: "calendar-check" },
     { key: "events", short: "Events", label: "Events & Tickets", href: "/manage/events/", cap: "events.view", status: "partial", icon: "calendar" },
     { key: "artists", label: "Artists", href: "/manage/artists/", cap: "artists.view", status: "partial", icon: "mic" },
   ] },

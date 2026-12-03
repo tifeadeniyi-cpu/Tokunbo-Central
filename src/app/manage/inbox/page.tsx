@@ -8,6 +8,7 @@ import { ago, dueLabel, when, money, maskEmail, phpPairs, initials, plain } from
 import { Flash } from "@/lib/admin/work";
 import { link } from "@/lib/admin/url";
 import { Icon } from "@/components/admin/Icon";
+import { OUTCOME } from "@/lib/admin/gigs";
 import { RecordTimeline } from "@/components/admin/Timeline";
 import { RecordMessages, Checklist } from "@/components/admin/Messages";
 import { decide, assign, setFlags, note, toggleCheck } from "./actions";
@@ -378,6 +379,51 @@ async function Detail({ item, staff }: { item: QueueRow; staff: Staff }): Promis
       evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(r?.credits || "No credits supplied.")}</div>,
       decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve release", rejectLabel: "Reject release",
       footnote: "Approval doesn't publish: publishing is a separate step in Artists. Approval needs confirmed rights and an official link.",
+    };
+  }
+  if (item.type === "gig") {
+    const [g] = (await sql`select g.title, g.category, g.description, g.currency, g.price_from_minor, g.delivery_mode, g.service_area, g.cancellation_policy, g.image_rights, g.entitlement, g.listing_fee_state, g.publication,
+      u.name provider, p.selling_restricted, p.profile_verification from gigs g join gig_providers p on p.id = g.provider_id left join "user" u on u.id = p.user_id where g.id = ${item.id}`) as Record<string, unknown>[];
+    const entitled = g?.entitlement === "free_allowance" || ["paid", "waived"].includes(String(g?.listing_fee_state));
+    return {
+      states: [
+        { label: g?.selling_restricted ? "Provider restricted" : "Provider can sell", tone: g?.selling_restricted ? "bad" : "ok" },
+        { label: entitled ? (g?.entitlement === "free_allowance" ? "Free listing" : `Listing fee ${String(g?.listing_fee_state)}`) : "Listing fee not paid", tone: entitled ? "ok" : "bad" },
+        review,
+      ],
+      overview: (
+        <dl className="kv">
+          <dt>Gig</dt><dd><a href={`/manage/gigs/?tab=gigs&open=${item.id}`}>#{item.id} {String(g?.title ?? "")}</a>{g?.category ? ` · ${String(g.category)}` : ""}</dd>
+          <dt>Provider</dt><dd>{String(g?.provider ?? "Unknown")} · profile {String(g?.profile_verification ?? "")}</dd>
+          <dt>Price</dt><dd>From {money(Number(g?.price_from_minor ?? 0), String(g?.currency ?? "usd"))} · {String(g?.delivery_mode ?? "").replace("_", " ")}{g?.service_area ? ` · ${String(g.service_area)}` : ""}</dd>
+          <dt>Images</dt><dd>Rights: {String(g?.image_rights ?? "unknown")}</dd>
+          <dt>Cancellation policy</dt><dd style={{ whiteSpace: "pre-wrap" }}>{String(g?.cancellation_policy || "None given")}</dd>
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{plain(String(g?.description || "No description supplied.")).slice(0, 1500)}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve and publish", rejectLabel: "Reject gig",
+      footnote: "Approval publishes the gig on the new app only if the provider can sell and a free slot or a paid or waived listing fee covers it. Rejecting a gig whose fee was paid marks the fee as refund due for Finance.",
+    };
+  }
+  if (item.type === "gig_case") {
+    const [c] = (await sql`select c.kind, c.raised_by, c.reason, c.policy_text, c.policy_version, c.evidence, c.provider_response, c.proposed_outcome, c.proposed_refund_minor, c.processor_ref,
+      b.id booking_id, b.currency, b.total_minor, b.payment_state, b.status booking_status, coalesce(g.title, b.service_snapshot->>'title') title
+      from gig_cases c join gig_bookings b on b.id = c.booking_id left join gigs g on g.id = b.gig_id where c.id = ${item.id}`) as Record<string, unknown>[];
+    const cur = String(c?.currency ?? "usd");
+    return {
+      states: [{ label: `${c?.kind === "dispute" ? "Dispute" : "Cancellation"} · raised by ${String(c?.raised_by ?? "")}`, tone: "" }, { label: `Payment: ${String(c?.payment_state ?? "").replace(/_/g, " ")}`, tone: "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Case</dt><dd><a href={`/manage/gigs/?tab=${c?.kind === "dispute" ? "disputes" : "cancellations"}&open=${item.id}`}>#{item.id} {String(c?.title ?? "Booking")}</a></dd>
+          <dt>Booking</dt><dd><a href={`/manage/gigs/?open=${String(c?.booking_id ?? "")}`}>#{String(c?.booking_id ?? "")}</a> · {money(Number(c?.total_minor ?? 0), cur)} · {String(c?.booking_status ?? "").replace(/_/g, " ")}</dd>
+          <dt>Policy</dt><dd style={{ whiteSpace: "pre-wrap" }}>{String(c?.policy_text || "None recorded")}{c?.policy_version ? <span className="sub">Version {String(c.policy_version)}, as purchased</span> : null}</dd>
+          <dt>Proposed</dt><dd>{OUTCOME[String(c?.proposed_outcome ?? "none")] ?? String(c?.proposed_outcome ?? "")}{c?.proposed_refund_minor ? ` · ${money(Number(c.proposed_refund_minor), cur)}` : ""}</dd>
+          {c?.processor_ref ? <><dt>Processor dispute</dt><dd>{String(c.processor_ref)}</dd></> : null}
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(c?.reason ?? "")}{c?.evidence ? `\n\nEvidence: ${String(c.evidence)}` : ""}{c?.provider_response ? `\n\nProvider: ${String(c.provider_response)}` : ""}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Uphold", rejectLabel: "Don't uphold",
+      footnote: "A decision doesn't move money. If a refund is due, request it on the booking's Payment tab; Finance approves and makes it. A message here goes to the buyer.",
     };
   }
   if (item.type === "event") {

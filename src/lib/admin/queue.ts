@@ -19,6 +19,8 @@ export const QUEUE_TYPES = {
   event: { label: "Event submission", team: "Marketplace", cap: "events.publish" },
   artist_claim: { label: "Artist representative claim", team: "Moderation", cap: "artists.claims" },
   release: { label: "Release review", team: "Editorial", cap: "releases.manage" },
+  gig: { label: "Gig listing review", team: "Marketplace", cap: "gigs.publish" },
+  gig_case: { label: "Booking cancellation or dispute", team: "Marketplace", cap: "bookings.disputes" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -88,6 +90,20 @@ const BASE = `
       coalesce(u.name, ''), r.updated_at, case r.review when 'in_review' then 'pending' else r.review end, r.review not in ('in_review','changes_requested')
     from artist_releases r left join "user" u on u.id = r.created_by
     where r.review in ('in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'release' and w.object_id = r.id::text)
+    union all
+    select 'gig', g.id::text, 'Gig: ' || g.title,
+      coalesce(nullif(g.category, ''), 'Gig') || ' · ' || replace(g.entitlement, '_', ' ') || case when g.listing_fee_state in ('unpaid') then ' · fee unpaid' else '' end,
+      coalesce(u.name, ''), g.updated_at, case g.publication when 'in_review' then 'pending' else g.publication end, g.publication not in ('in_review','changes_requested')
+    from gigs g join gig_providers p on p.id = g.provider_id left join "user" u on u.id = p.user_id
+    where g.publication in ('in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'gig' and w.object_id = g.id::text)
+    union all
+    select 'gig_case', c.id::text, initcap(c.kind) || ': ' || coalesce(g.title, b.service_snapshot->>'title', 'booking #' || b.id),
+      'Booking #' || b.id || ' · raised by ' || c.raised_by,
+      coalesce(bu.name, b.buyer_name, ''), c.created_at,
+      case c.status when 'open' then 'pending' when 'info_requested' then 'needs_evidence' when 'escalated' then 'in_review' else c.status end,
+      c.status not in ('open','info_requested','escalated')
+    from gig_cases c join gig_bookings b on b.id = c.booking_id left join gigs g on g.id = b.gig_id left join "user" bu on bu.id = b.buyer_user_id
+    where c.status in ('open','info_requested','escalated') or exists (select 1 from admin_work w where w.object_type = 'gig_case' and w.object_id = c.id::text)
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,
