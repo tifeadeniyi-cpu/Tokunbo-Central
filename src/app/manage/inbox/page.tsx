@@ -342,6 +342,24 @@ async function Detail({ item, staff }: { item: QueueRow; staff: Staff }): Promis
       footnote: "Automated flags are signals, not decisions. Passing a paid job that was waiting on review publishes it; payment alone never skips a hold. A rejected live job is suspended, not deleted.",
     };
   }
+  if (item.type === "event") {
+    const [r] = (await sql`select e.title, e.starts_at, e.timezone, e.description_html, e.path, a.ticketing_mode, a.external_url, a.listing_fee_state, a.publication, a.source, o.name organizer
+      from events e join event_admin a on a.event_wp_id = e.wp_id left join event_organizers o on o.id = a.organizer_id where e.wp_id = ${item.id}`) as Record<string, unknown>[];
+    return {
+      states: [{ label: `Listing fee: ${String(r?.listing_fee_state ?? "").replace(/_/g, " ")}`, tone: "" }, { label: `Tickets: ${String(r?.ticketing_mode ?? "")}`, tone: "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Event</dt><dd><a href={`/manage/events/?open=${item.id}`}>#{item.id} {String(r?.title ?? "")}</a></dd>
+          <dt>When</dt><dd>{r?.starts_at ? String(r.starts_at instanceof Date ? r.starts_at.toISOString() : r.starts_at).slice(0, 16).replace("T", " ") : "No date"} UTC · {String(r?.timezone || "no time zone")}</dd>
+          <dt>Organizer</dt><dd>{String(r?.organizer ?? "Not linked")} · source: {String(r?.source ?? "")}</dd>
+          {r?.external_url ? <><dt>Ticket link</dt><dd>{String(r.external_url)} (external referral, not a Tokunbo sale)</dd></> : null}
+        </dl>
+      ),
+      evidence: <div className="quote">{plain(String(r?.description_html ?? ""), 6000)}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve and publish", rejectLabel: "Reject event",
+      footnote: "Approval publishes only when the listing fee is settled and ticketing is set up correctly. Rejecting a paid submission marks its fee refund as due for Finance.",
+    };
+  }
   if (item.type === "story") {
     const [s] = (await sql`select * from content_submissions where id = ${item.id}`) as Record<string, string | boolean>[];
     return {

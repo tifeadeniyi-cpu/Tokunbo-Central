@@ -22,7 +22,7 @@ export const NAV: NavGroup[] = [
     { key: "directory", label: "Directory", href: "/manage/directory/", cap: "directory.manage", status: "live", icon: "book" },
     { key: "jobs", short: "Jobs", label: "Jobs & Careers", href: "/manage/jobs/", cap: "jobs.view", status: "partial", icon: "briefcase" },
     { key: "gigs", short: "Gigs", label: "Gigs & Bookings", href: "/manage/m/gigs/", cap: "directory.manage", status: "planned", icon: "calendar-check" },
-    { key: "events", short: "Events", label: "Events & Tickets", href: "/manage/events/", cap: "directory.manage", status: "partial", icon: "calendar" },
+    { key: "events", short: "Events", label: "Events & Tickets", href: "/manage/events/", cap: "events.view", status: "partial", icon: "calendar" },
     { key: "artists", label: "Artists", href: "/manage/m/artists/", cap: "directory.manage", status: "planned", icon: "mic" },
   ] },
   { label: "Growth", items: [
