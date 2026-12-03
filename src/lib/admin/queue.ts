@@ -68,11 +68,15 @@ const BASE = `
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,
+    case when w.due_at is not null then 'set' when s.active then 'commitment' end due_kind,
     coalesce(w.escalated, false) escalated, coalesce(w.waiting_on_submitter, false) waiting, coalesce(w.version, 0) version
   from items i
   left join admin_work w on w.object_type = i.type and w.object_id = i.id
   left join "user" a on a.id = w.assignee_id
   left join admin_sla s on s.type = i.type`;
+
+/** The shared queue query, for the dashboard board and counts (same rows as the inbox, so nothing is counted twice). */
+export const queueBoardRows = { base: BASE };
 
 export type QueueFilter = { tab: string; type?: string; q?: string; me: string; types: QueueType[]; page: number; assignee?: string; state?: string; from?: string; to?: string };
 
