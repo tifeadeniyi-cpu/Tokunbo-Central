@@ -81,7 +81,7 @@ async function Ledger({ sp, page, user, kinds }: { sp: SP; page: number; user: s
             <td className="small">{r.note}<span className="sub">{r.ref}{r.actor ? ` · by ${r.actor}` : ""}</span></td>
             <td className="num" style={{ color: r.amount < 0 ? "var(--a-wine)" : undefined }}>{r.amount > 0 ? "+" : ""}{r.amount}</td><td>{ago(r.created_at)}</td></tr>
         ))}</tbody></table></div>
-      <div className="pager"><span>Page {page}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/tokens/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/tokens/", sp, { page: String(page + 1) })}>Next</a>}</div>
+      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/tokens/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/tokens/", sp, { page: String(page + 1) })}>Next</a>}</div>
     </>
   );
 }

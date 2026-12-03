@@ -87,7 +87,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
         <a className="panel kpi" href={link("/manage/members/", {}, { tab: "restricted" })}><span className="ico"><Icon name="shield" /></span><span><span className="lbl">Restricted accounts</span><span className="val">{stats!.restricted}</span></span></a>
       </section>
       <div className={openId ? "split" : ""}>
-        <section className="panel">
+        <section className="panel" data-autoopen>
           <nav className="tabs">
             {[["all", "All members"], ["new", "New"], ["restricted", "Restricted"], ["staff", "Staff"], ["organizations", "Organizations"], ["requests", "Account requests"]].map(([k, l]) => (
               <a key={k} href={link("/manage/members/", {}, { tab: k === "all" ? undefined : k })} aria-current={tab === k ? "page" : undefined}>{l}</a>
@@ -137,7 +137,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
             </table></div>
           )}
           <p className="muted small"><Icon name="shield" size={14} /> Staff access is managed separately from member status, in Settings.</p>
-          <div className="pager"><span>Page {page}</span>
+          <div className="pager"><span>Showing {(rows.length || orgs.length) ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.max(rows.length, orgs.length)}</span>
             {page > 1 && <a className="btn-a ghost sm" href={link("/manage/members/", sp, { page: String(page - 1) })}>Previous</a>}
             {more && <a className="btn-a wine sm" href={link("/manage/members/", sp, { page: String(page + 1) })}>Next</a>}</div>
         </section>

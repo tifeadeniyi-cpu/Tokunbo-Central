@@ -54,7 +54,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<SP
       </section>
 
       <div className={openItem ? "split" : ""}>
-        <section className="panel">
+        <section className="panel" data-autoopen>
           <nav className="tabs" aria-label="Queue views">
             {TABS.map(([k, l]) => {
               const n = k === "all" ? counts.open : k === "mine" ? counts.mine : k === "overdue" ? counts.overdue : null;
@@ -102,7 +102,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<SP
             </table></div>
           )}
           <div className="pager">
-            <span>Page {page} · {PAGE_SIZE} per page</span>
+            <span>Showing {list.rows.length ? (page - 1) * PAGE_SIZE + 1 : 0}–{(page - 1) * PAGE_SIZE + list.rows.length}</span>
             {page > 1 && <a className="btn-a ghost sm" href={qs(sp, { page: String(page - 1) })}>Previous</a>}
             {list.more && <a className="btn-a wine sm" href={qs(sp, { page: String(page + 1) })}>Next</a>}
           </div>

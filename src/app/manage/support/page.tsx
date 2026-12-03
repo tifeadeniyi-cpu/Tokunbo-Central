@@ -66,7 +66,7 @@ export default async function Support({ searchParams }: { searchParams: Promise<
         <a className="panel kpi" href={link(BASE, {}, { tab: "resolved" })}><span className="ico"><Icon name="check" /></span><span><span className="lbl">Resolved this week</span><span className="val">{k!.resolved_week}</span><span className="sub">Since Monday</span></span></a>
       </section>
       <div className={openId && list ? "split" : ""}>
-        <section className="panel">
+        <section className="panel" data-autoopen>
           <nav className="tabs">{TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "open" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}</a>)}</nav>
           {list ? (
             <>

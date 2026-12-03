@@ -8,8 +8,14 @@ import { useRouter } from "next/navigation";
  * - buttons or forms with data-confirm ask for confirmation before a consequential action;
  * - textareas with data-draft keep an unsent draft in this browser until the form is submitted;
  * - a submitted form's buttons are disabled so a double-click can't submit twice;
- * - Escape closes an open detail panel (the link marked data-close), keeping the list where it was.
+ * - Escape closes an open detail panel (the link marked data-close), keeping the list where it was;
+ * - list filters apply as soon as a select, date or checkbox changes (the Apply button is then hidden);
+ * - list filters beyond search plus two fold behind a "More filters" button unless they're in use;
+ * - summary-card definitions get a hover title with their full text;
+ * - on wide screens, a list marked data-autoopen opens its first record beside it, like the page designs.
  */
+const autoOpened = new Set<string>();
+
 export function Enhance() {
   const router = useRouter();
   useEffect(() => {
@@ -68,6 +74,54 @@ export function Enhance() {
       try { const v = localStorage.getItem(`adm-draft:${t.dataset.draft}`); if (v && !t.value) { t.value = v; t.dispatchEvent(new Event("input", { bubbles: true })); } } catch { /* ignore */ }
     });
     document.documentElement.classList.remove("adm-busy");
+    document.documentElement.classList.add("adm-js");
+    const onChange = (e: Event) => {
+      const el = e.target as HTMLInputElement | HTMLSelectElement;
+      const f = el.closest?.('form.filters[method="get"], form[data-auto]') as HTMLFormElement | null;
+      if (!f || !el.matches('select, input[type="date"], input[type="checkbox"]')) return;
+      document.documentElement.classList.add("adm-busy");
+      f.requestSubmit();
+    };
+    // Keep list filters to one row like the designs: search plus two filters, the rest behind "More filters"
+    // (a filter that's in use always stays visible).
+    document.querySelectorAll<HTMLFormElement>('form.filters[method="get"]:not([data-fold])').forEach((f) => {
+      f.dataset.fold = "1";
+      const ctrls = [...f.children].filter((c) => c.matches('select, input:not([type="hidden"]), .field, label')) as HTMLElement[];
+      if (ctrls.length <= 3) return;
+      let n = 0;
+      ctrls.slice(3).forEach((c) => {
+        const el = (c.matches("select, input") ? c : c.querySelector("select, input")) as HTMLInputElement | HTMLSelectElement | null;
+        const used = !el ? false : el instanceof HTMLSelectElement ? el.selectedIndex > 0 : el.type === "checkbox" ? el.checked : !!el.value;
+        if (!used) { c.classList.add("fold"); n++; }
+      });
+      if (!n) return;
+      // Pages that already have a "More filters" section: its toggle shows the folded ones too.
+      const more = f.querySelector<HTMLDetailsElement>(":scope > details.more");
+      if (more) {
+        f.classList.toggle("folded", !more.open);
+        more.addEventListener("toggle", () => f.classList.toggle("folded", !more.open));
+        return;
+      }
+      f.classList.add("folded");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn-a ghost sm more-f"; b.textContent = `More filters (${n})`;
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", () => { const open = f.classList.toggle("folded") === false; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Fewer filters" : `More filters (${n})`; });
+      f.appendChild(b);
+    });
+    document.querySelectorAll<HTMLElement>(".split .tbl td .sub").forEach((s) => { if (!s.title && s.scrollHeight > s.clientHeight + 2) s.title = s.textContent ?? ""; });
+    document.querySelectorAll<HTMLElement>(".kpi .sub").forEach((s) => { if (!s.title) s.title = s.textContent ?? ""; });
+    const auto = document.querySelector<HTMLElement>("[data-autoopen]");
+    const params = new URLSearchParams(window.location.search);
+    // Only on arrival: once a panel has been closed (or another opened), the page isn't re-opened for the person.
+    const key = window.location.pathname + "?" + (params.get("tab") ?? "");
+    if (["open", "new", "edit"].some((k) => params.has(k))) autoOpened.add(key);
+    if (auto && !autoOpened.has(key) && window.innerWidth >= 1280 && !["open", "new", "edit", "batch", "expand"].some((k) => params.has(k))) {
+      autoOpened.add(key);
+      const first = auto.querySelector<HTMLAnchorElement>('tbody tr a[href*="open="]');
+      if (first) router.replace(first.getAttribute("href")!, { scroll: false });
+    }
+    document.addEventListener("change", onChange);
     document.addEventListener("input", onInput);
     document.addEventListener("submit", onSubmitCapture as EventListener, true);
     document.addEventListener("submit", onSubmit as EventListener);
@@ -75,6 +129,7 @@ export function Enhance() {
     document.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
+      document.removeEventListener("change", onChange);
       document.removeEventListener("input", onInput);
       document.removeEventListener("submit", onSubmitCapture as EventListener, true);
       document.removeEventListener("submit", onSubmit as EventListener);

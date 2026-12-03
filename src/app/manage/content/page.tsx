@@ -86,7 +86,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         <div className={openRow || sp.new ? (expanded ? "" : "split") : ""}>
           {!expanded && (
             <div className="grid" style={{ gap: 20 }}>
-              <section className="panel">
+              <section className="panel" data-autoopen>
                 <div className="panel-h"><h2>Content library</h2><span className="muted small" style={{ marginLeft: "auto" }}>{feeds.refreshed.news ? `News feed refreshed ${ago(feeds.refreshed.news)}` : "No feed data on this database"}</span></div>
                 {shown.length === 0 ? <div className="empty"><b>Nothing matches.</b>{q || sp.status || sp.cat ? "Try clearing the filters." : "Articles and curated feed items appear here."}</div> : (
                   <div className="tbl-wrap"><table className="tbl">

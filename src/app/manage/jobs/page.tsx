@@ -66,7 +66,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<SP>
       <div className={panel && !expanded ? "split" : ""}>
         {!expanded && (
           <div className="grid" style={{ gap: 20, alignContent: "start" }}>
-            <section className="panel">
+            <section className="panel" data-autoopen>
               <nav className="tabs" aria-label="Jobs sections">
                 {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "jobs" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
               </nav>
