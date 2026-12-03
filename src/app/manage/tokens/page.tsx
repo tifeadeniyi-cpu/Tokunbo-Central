@@ -1,110 +1,121 @@
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
 import { requireCap, can } from "@/lib/admin/permissions";
-import { ago, day } from "@/lib/admin/format";
 import { Flash } from "@/lib/admin/work";
-import { link, pageNum } from "@/lib/admin/url";
+import { link } from "@/lib/admin/url";
+import { when } from "@/lib/admin/format";
 import { Icon } from "@/components/admin/Icon";
-import { adjust } from "./actions";
+import { BASE, OPEN_REDEEM } from "@/lib/admin/tokens";
+import { Recognitions, RecognitionPanel, CreateRecognition } from "./recognition";
+import { Nominations, NominationPanel } from "./nominations";
+import { Ledger, EntryPanel, MemberPanel } from "./ledger";
+import { Redemptions, RedemptionPanel } from "./redemptions";
+import { Referrals, ReferralPanel } from "./referrals";
+import { Levels, RulesPanel } from "./levels";
+import { runReconciliation } from "./actions";
 
-export const metadata: Metadata = { title: "Tokens & Referrals" };
-type SP = { tab?: string; user?: string; kind?: string; page?: string; ok?: string; err?: string };
-const PER = 50;
+export const metadata: Metadata = { title: "Recognition & Tokens" };
+type SP = Record<string, string | undefined>;
+const TABS: [string, string][] = [["recognition", "Recognition"], ["nominations", "Spotlight nominations"], ["ledger", "Token ledger"], ["redemptions", "Redemptions"], ["referrals", "Referrals"], ["levels", "Status levels"]];
+const LIST_TABS = ["recognition", "nominations", "ledger", "redemptions", "referrals"];
 
-export default async function Tokens({ searchParams }: { searchParams: Promise<SP> }) {
-  const staff = await requireCap("tokens.view", "/manage/tokens/");
+export default async function TokensPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const staff = await requireCap("tokens.view", BASE);
   const sp = await searchParams;
-  const tab = ["ledger", "balances", "rules", "abuse", "redemptions", "referrals"].includes(sp.tab ?? "") ? sp.tab! : "ledger";
-  const page = pageNum(sp.page);
-  const user = sp.user && /^[0-9A-Za-z_-]{1,64}$/.test(sp.user) ? sp.user : "";
-  const here = link("/manage/tokens/", sp);
-  const [s] = (await sql`select coalesce(sum(amount) filter (where amount > 0), 0)::int issued, coalesce(-sum(amount) filter (where amount < 0), 0)::int debited,
-    count(distinct user_id)::int members, count(*) filter (where kind in ('clawback','reversal'))::int reversals from token_ledger`) as { issued: number; debited: number; members: number; reversals: number }[];
-  const kinds = (await sql`select kind, count(*)::int n, sum(amount)::int total from token_ledger group by kind order by n desc`) as { kind: string; n: number; total: number }[];
+  const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "recognition";
+  const [k] = (await sql`select
+      (select count(*)::int from recognitions where review in ('submitted','in_review')) recog,
+      (select count(*)::int from recognitions where flagged and review not in ('rejected')) recog_flagged,
+      (select count(*)::int from spotlight_nominations where stage in ('submitted','under_review','changes_requested') or (stage in ('accepted','in_production','scheduled') and consent <> 'granted')) noms,
+      (select count(*)::int from token_redemptions where state = any(${OPEN_REDEEM})) redeem,
+      (select count(*)::int from token_redemptions where state = any(${OPEN_REDEEM}) and owner_id is null) redeem_unassigned,
+      (select count(*)::int from token_redemptions where state = any(${OPEN_REDEEM}) and target_date is not null and target_date <= current_date + 3) redeem_due,
+      (select count(*)::int from token_redemptions where state = 'awaiting_member') redeem_waiting,
+      (select count(*)::int from token_redemptions where refund_state = 'failed' or (state in ('declined','cancelled') and refund_state in ('none','requested') and debit_entry_id is not null)) refund_open,
+      (select count(*)::int from token_referrals where qualification in ('pending','under_review')) referrals,
+      (select coalesce(sum(amount), 0)::int from token_ledger where amount > 0 and kind not in ('refund','adjustment','reversal') and created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') issued,
+      (select count(*)::int from token_ledger where amount > 0 and kind not in ('refund','adjustment','reversal') and created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') issued_n,
+      (select count(*)::int from token_ledger) entries`) as Record<string, number>[];
+  const [recon] = (await sql`select r.ran_at, r.ok, r.summary, u.name from token_reconciliation_runs r left join "user" u on u.id = r.ran_by order by r.ran_at desc limit 1`) as { ran_at: string; ok: boolean; summary: Record<string, number>; name: string | null }[];
+  const open = sp.open && /^\d{1,12}$/.test(sp.open) ? sp.open : null;
+  const memberOpen = tab === "ledger" && sp.member && /^[0-9A-Za-z_-]{1,64}$/.test(sp.member) && !open ? sp.member : null;
+  const create = sp.new === "recognition" && can(staff, "recognition.review");
+  const rules = tab === "levels" && sp.rules === "1";
+  const panel = create || (open && LIST_TABS.includes(tab)) || memberOpen || rules;
+  const badge: Record<string, number> = { recognition: k!.recog, nominations: k!.noms, redemptions: k!.redeem, referrals: k!.referrals };
+  const empty = k!.recog + k!.noms + k!.redeem === 0;
 
   return (
     <>
-      <div className="adm-head"><div><h1>Tokens &amp; Referrals</h1><p>An append-only ledger. Lifetime earned and spendable balance are separate; corrections are new entries, never edits.</p></div></div>
+      <div className="adm-head">
+        <div><h1>Recognition &amp; Tokens</h1><p>Celebrate contributions. Manage tokens and deliver member perks.</p></div>
+        <div className="actions">
+          <a className="btn-a ghost" href={link(BASE, {}, { tab: "levels", rules: "1" })}><Icon name="book" size={18} /> Token rules</a>
+          {can(staff, "recognition.review") && <a className="btn-a" href={link(BASE, {}, { new: "recognition" })}><Icon name="plus" size={18} /> Create recognition</a>}
+        </div>
+      </div>
       <Flash ok={sp.ok} err={sp.err} />
-      <section className="grid g4">
-        <div className="panel kpi"><span className="ico"><Icon name="coin" /></span><span><span className="lbl">Issued</span><span className="val">{s!.issued.toLocaleString()}</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="coin" /></span><span><span className="lbl">Debited / clawed back</span><span className="val">{s!.debited.toLocaleString()}</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="users" /></span><span><span className="lbl">Members with tokens</span><span className="val">{s!.members}</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="shield" /></span><span><span className="lbl">Reversals</span><span className="val">{s!.reversals}</span></span></div>
-      </section>
-      <section className="panel">
-        <nav className="tabs">{[["ledger", "Token ledger"], ["balances", "Balances & status"], ["rules", "Earning rules"], ["abuse", "Abuse review"], ["redemptions", "Redemptions"], ["referrals", "Referrals"]].map(([k, l]) => (
-          <a key={k} href={link("/manage/tokens/", {}, { tab: k })} aria-current={tab === k ? "page" : undefined}>{l}</a>))}</nav>
-        {tab === "ledger" && <Ledger sp={sp} page={page} user={user} kinds={kinds.map((k) => k.kind)} />}
-        {tab === "balances" && <Balances />}
-        {tab === "rules" && (
-          <>
-            <p className="muted small">Earning still happens on WordPress (Snippets 198 and 201) until members&apos; activity moves. What the ledger shows so far, by earning type:</p>
-            <table className="tbl"><thead><tr><th>Type</th><th className="num">Entries</th><th className="num">Net tokens</th></tr></thead>
-              <tbody>{kinds.map((k) => <tr key={k.kind}><td>{k.kind}</td><td className="num">{k.n}</td><td className="num">{k.total}</td></tr>)}</tbody></table>
-            <p className="muted small">Each entry is unique per member, type and reference (for example one “visit” per day), so a retried event can&apos;t pay twice. The iCount award must stay unlinkable to survey answers; it remains on WordPress until a non-linkable proof is designed.</p>
-          </>
-        )}
-        {tab === "abuse" && <Abuse />}
-        {(tab === "redemptions" || tab === "referrals") && <div className="empty"><b>{tab === "redemptions" ? "No redemptions on the new site yet." : "Referral data isn't in the export yet."}</b>{tab === "redemptions" ? "Spending tokens (for example on Spotlight) still happens on WordPress. Debits will appear in the ledger when it moves." : "Invites are recorded as “invite” ledger entries; referral links themselves live in WordPress user meta."}</div>}
-      </section>
-      {can(staff, "tokens.adjust") && (
-        <section className="panel">
-          <h2>Adjust a balance</h2>
-          <form action={adjust} className="grid g4" style={{ gap: 12, marginTop: 10, alignItems: "end" }}>
-            <input type="hidden" name="return" value={here} />
-            <div className="field"><label htmlFor="tuser">Member id</label><input id="tuser" name="user" defaultValue={user} placeholder="wp_12" required /></div>
-            <div className="field"><label htmlFor="tamount">Tokens (+ credit, − debit)</label><input id="tamount" name="amount" type="number" step="1" required /></div>
-            <div className="field"><label htmlFor="treason">Reason</label><input id="treason" name="reason" required /></div>
-            <div className="field"><label htmlFor="trev">Reverses entry # (optional)</label><input id="trev" name="reverses" inputMode="numeric" /></div>
-            <button className="btn-a">Add ledger entry</button>
-          </form>
-        </section>
+      {empty && tab !== "ledger" && tab !== "levels" && (
+        <div className="banner info small"><Icon name="alert" size={16} /> <span>Recognition, Spotlight nominations and token spending still run on WordPress (Snippets 198, 199, 214). Their tables weren&apos;t in the last export, so these lists start empty and fill from what&apos;s created here. The token ledger and referrals below are real, copied from WordPress ({k!.entries} entries). Tokens are platform credits, never cash.</span></div>
       )}
+      <section className="grid g4" aria-label="Recognition and tokens summary">
+        <a className="panel kpi" href={link(BASE, {}, { rv: "open" })}><span className="ico"><Icon name="star" /></span><span><span className="lbl">Recognition to review</span><span className="val">{k!.recog}</span><span className="sub">Submitted or in review{k!.recog_flagged ? ` · ${k!.recog_flagged} flagged` : ""}</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { tab: "nominations", st: "action" })}><span className="ico"><Icon name="megaphone" /></span><span><span className="lbl">Spotlight nominations awaiting action</span><span className="val">{k!.noms}</span><span className="sub">In review, or accepted without consent</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { tab: "redemptions", st: "open" })}><span className="ico"><Icon name="check" /></span><span><span className="lbl">Pending redemptions</span><span className="val">{k!.redeem}</span><span className="sub">{k!.redeem_unassigned} unassigned · {k!.redeem_waiting} awaiting the member</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { tab: "ledger", dir: "credit", from: new Date().toISOString().slice(0, 8) + "01" })}><span className="ico"><Icon name="coin" /></span><span><span className="lbl">Tokens issued this month</span><span className="val">{k!.issued.toLocaleString()}</span><span className="sub">Earned platform credits ({k!.issued_n} awards) · not cash. Excludes refunds and staff adjustments.</span></span></a>
+      </section>
+      <div className={panel ? "split" : ""}>
+        <div style={{ minWidth: 0 }}>
+          <section className="panel" data-autoopen={!create && !rules && LIST_TABS.includes(tab) ? "" : undefined}>
+            <nav className="tabs" aria-label="Recognition and tokens sections">
+              {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "recognition" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
+            </nav>
+            {tab === "recognition" ? <Recognitions sp={sp} staff={staff} />
+              : tab === "nominations" ? <Nominations sp={sp} staff={staff} />
+              : tab === "ledger" ? <Ledger sp={sp} staff={staff} />
+              : tab === "redemptions" ? <Redemptions sp={sp} staff={staff} />
+              : tab === "referrals" ? <Referrals sp={sp} staff={staff} />
+              : <Levels sp={sp} staff={staff} />}
+          </section>
+          <div className="grid g2" style={{ marginTop: 16 }}>
+            <section className="panel">
+              <h2 style={{ fontSize: "1rem" }}><Icon name="check" size={16} /> Redemptions needing action</h2>
+              <ul className="list">
+                <li><a className="grow" href={link(BASE, {}, { tab: "redemptions", st: "unassigned" })}>Unassigned requests</a><b>{k!.redeem_unassigned}</b></li>
+                <li><a className="grow" href={link(BASE, {}, { tab: "redemptions", st: "due" })}>Due within 3 days or overdue</a><b>{k!.redeem_due}</b></li>
+                <li><a className="grow" href={link(BASE, {}, { tab: "redemptions", st: "awaiting_member" })}>Awaiting member information</a><b>{k!.redeem_waiting}</b></li>
+                <li><a className="grow" href={link(BASE, {}, { tab: "redemptions", st: "refund" })}>Refunds failed or still owed</a><b>{k!.refund_open}</b></li>
+              </ul>
+            </section>
+            <section className="panel">
+              <h2 style={{ fontSize: "1rem" }}><Icon name="shield" size={16} /> Token integrity</h2>
+              <ul className="list">
+                <li><a className="grow" href={link(BASE, {}, { tab: "referrals", st: "review" })}>Referral checks pending</a><b>{k!.referrals}</b></li>
+                <li><a className="grow" href={link(BASE, {}, { tab: "ledger", dup: "1" })}>Possible duplicate awards</a><b>{recon ? recon.summary.near_duplicates ?? 0 : "—"}</b></li>
+                <li><span className="grow">Unresolved balance problems<span className="sub">Negative balances, broken reversal links, debit or refund mismatches</span></span><b>{recon ? (recon.summary.negative ?? 0) + (recon.summary.bad_links ?? 0) + (recon.summary.debit_mismatch ?? 0) + (recon.summary.refund_unlinked ?? 0) : "—"}</b></li>
+                <li><span className="grow">Failed reward processing<span className="sub">Earning runs on WordPress; failures there aren&apos;t visible here yet</span></span><b>—</b></li>
+                <li><span className="grow">Ledger reconciliation{recon ? <span className="sub">Last run {when(recon.ran_at)}{recon.name ? ` by ${recon.name}` : ""}</span> : <span className="sub">Never run</span>}</span>
+                  {recon ? <span className={`pill ${recon.ok ? "ok" : "bad"}`}>{recon.ok ? "No problems found" : "Problems found"}</span> : <span className="pill muted">Not checked</span>}</li>
+              </ul>
+              <form action={runReconciliation}>
+                <input type="hidden" name="return" value={link(BASE, sp)} />
+                <button className="btn-a ghost sm"><Icon name="refresh" size={14} /> Run reconciliation now</button>
+                {recon && recon.summary.wp_balance_diff ? <span className="small muted"> {recon.summary.wp_balance_diff} WordPress balances differ from the copied ledger (WordPress keeps earning after each export).</span> : null}
+              </form>
+            </section>
+          </div>
+          <p className="small muted" style={{ marginTop: 10 }}>Tokens are platform credits for perks on Tokunbo Central. They have no cash value and can&apos;t be withdrawn or transferred.</p>
+        </div>
+        {create ? <CreateRecognition sp={sp} />
+          : rules ? <RulesPanel sp={sp} staff={staff} />
+          : memberOpen ? <MemberPanel uid={memberOpen} sp={sp} />
+          : open && tab === "recognition" ? <RecognitionPanel id={open} sp={sp} staff={staff} />
+          : open && tab === "nominations" ? <NominationPanel id={open} sp={sp} staff={staff} />
+          : open && tab === "ledger" ? <EntryPanel id={open} sp={sp} staff={staff} />
+          : open && tab === "redemptions" ? <RedemptionPanel id={open} sp={sp} staff={staff} />
+          : open && tab === "referrals" ? <ReferralPanel id={open} sp={sp} staff={staff} />
+          : null}
+      </div>
     </>
-  );
-}
-
-async function Ledger({ sp, page, user, kinds }: { sp: SP; page: number; user: string; kinds: string[] }) {
-  const kind = kinds.includes(sp.kind ?? "") ? sp.kind! : "";
-  const rows = (await sql`select t.id, t.kind, t.ref, t.amount, t.note, t.created_at, u.name, u.id uid, a.name actor from token_ledger t join "user" u on u.id = t.user_id left join "user" a on a.id = t.actor_id
-    where (${user} = '' or t.user_id = ${user}) and (${kind} = '' or t.kind = ${kind}) order by t.created_at desc, t.id desc limit ${PER + 1} offset ${(page - 1) * PER}`) as { id: number; kind: string; ref: string; amount: number; note: string; created_at: string; name: string; uid: string; actor: string | null }[];
-  return (
-    <>
-      <form className="filters" method="get"><input type="hidden" name="tab" value="ledger" />
-        <input name="user" defaultValue={user} placeholder="Member id, e.g. wp_12" aria-label="Member id" />
-        <select name="kind" defaultValue={kind} aria-label="Type"><option value="">All types</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
-        <button className="btn-a ghost">Filter</button></form>
-      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>#</th><th>Member</th><th>Type</th><th>Note</th><th className="num">Tokens</th><th>When</th></tr></thead>
-        <tbody>{rows.slice(0, PER).map((r) => (
-          <tr key={r.id}><td className="small">{r.id}</td><td><a href={link("/manage/tokens/", {}, { user: r.uid })}>{r.name}</a></td><td>{r.kind}</td>
-            <td className="small">{r.note}<span className="sub">{r.ref}{r.actor ? ` · by ${r.actor}` : ""}</span></td>
-            <td className="num" style={{ color: r.amount < 0 ? "var(--a-wine)" : undefined }}>{r.amount > 0 ? "+" : ""}{r.amount}</td><td>{ago(r.created_at)}</td></tr>
-        ))}</tbody></table></div>
-      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/tokens/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/tokens/", sp, { page: String(page + 1) })}>Next</a>}</div>
-    </>
-  );
-}
-
-async function Balances() {
-  const rows = (await sql`select u.id, u.name, sum(t.amount)::int spendable, coalesce(sum(t.amount) filter (where t.amount > 0 and t.kind not in ('grant')), 0)::int earned,
-      coalesce(sum(t.amount) filter (where t.kind = 'grant'), 0)::int granted, max(t.created_at) last
-    from token_ledger t join "user" u on u.id = t.user_id group by u.id order by earned desc limit 100`) as { id: string; name: string; spendable: number; earned: number; granted: number; last: string }[];
-  return (
-    <>
-      <p className="muted small">Status badges follow lifetime earned tokens, which spending never lowers. Staff grants are shown separately and don&apos;t count toward status.</p>
-      <table className="tbl"><thead><tr><th>Member</th><th className="num">Lifetime earned</th><th className="num">Staff grants</th><th className="num">Spendable</th><th>Last entry</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.id}><td><a href={link("/manage/tokens/", {}, { user: r.id })}>{r.name}</a></td><td className="num">{r.earned}</td><td className="num">{r.granted}</td><td className="num">{r.spendable}</td><td>{day(r.last)}</td></tr>)}</tbody></table>
-    </>
-  );
-}
-
-async function Abuse() {
-  const rows = (await sql`select u.id, u.name, count(*)::int n, sum(t.amount)::int total, count(distinct date_trunc('day', t.created_at))::int days
-    from token_ledger t join "user" u on u.id = t.user_id where t.created_at > now() - interval '30 days' and t.amount > 0
-    group by u.id having count(*) > 30 or sum(t.amount) > 300 order by total desc limit 50`) as { id: string; name: string; n: number; total: number; days: number }[];
-  return rows.length === 0 ? <div className="empty"><b>Nothing unusual in the last 30 days.</b>Members with more than 30 credits or 300 tokens in 30 days are listed here for review.</div> : (
-    <table className="tbl"><thead><tr><th>Member</th><th className="num">Credits</th><th className="num">Tokens</th><th className="num">Active days</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={r.id}><td><a href={link("/manage/tokens/", {}, { user: r.id })}>{r.name}</a></td><td className="num">{r.n}</td><td className="num">{r.total}</td><td className="num">{r.days}</td></tr>)}</tbody></table>
   );
 }

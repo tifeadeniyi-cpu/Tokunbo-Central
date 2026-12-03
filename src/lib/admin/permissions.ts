@@ -21,7 +21,8 @@ export const CAPS = [
   "gigs.view", "gigs.edit", "gigs.publish", "providers.review", "bookings.manage", "bookings.disputes", "bookings.finance", "payouts.manage", "gigs.export",
   "artists.view", "artists.edit", "artists.publish", "artists.claims", "releases.manage", "placements.manage", "inquiries.view", "artists.export",
   "finance.view", "finance.refund",
-  "tokens.view", "tokens.adjust",
+  "tokens.view", "tokens.adjust", "recognition.view", "recognition.review", "recognition.publish", "nominations.manage", "consent.record",
+  "redemptions.fulfill", "referrals.review", "token_rules.manage", "tiers.manage", "tokens.export",
   "comms.manage",
   "icount.view",
   "audit.view",
@@ -31,13 +32,13 @@ export type Cap = (typeof CAPS)[number];
 
 export const PRESETS = {
   owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => c !== "icount.view") as Cap[] },
-  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "finance.view", "tokens.view", "audit.view", "jobs.view", "jobs.edit", "jobs.close", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "events.edit", "attendees.view", "checkin.manage", "gigs.view", "gigs.edit", "providers.review", "bookings.manage", "artists.view", "artists.edit", "inquiries.view"] },
-  editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish", "artists.view", "artists.edit", "releases.manage", "placements.manage", "events.view"] },
-  moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend", "jobs.view", "jobs.safety", "providers.review", "artists.claims", "artists.view", "gigs.view", "events.view"] },
+  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "finance.view", "tokens.view", "audit.view", "jobs.view", "jobs.edit", "jobs.close", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "events.edit", "attendees.view", "checkin.manage", "gigs.view", "gigs.edit", "providers.review", "bookings.manage", "artists.view", "artists.edit", "inquiries.view", "recognition.view", "tokens.view", "redemptions.fulfill"] },
+  editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish", "artists.view", "artists.edit", "releases.manage", "placements.manage", "events.view", "recognition.view", "recognition.review", "recognition.publish", "nominations.manage", "consent.record", "redemptions.fulfill"] },
+  moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend", "jobs.view", "jobs.safety", "providers.review", "artists.claims", "artists.view", "gigs.view", "events.view", "recognition.view", "recognition.review", "referrals.review", "tokens.view"] },
   marketplace: { label: "Marketplace Manager", caps: ["portal.view", "queue.review", "queue.assign", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "directory.import", "directory.merge", "jobs.view", "jobs.edit", "jobs.publish", "jobs.safety", "jobs.close", "employers.view", "employers.restrict", "candidates.view", "applications.view", "events.view", "events.edit", "events.publish", "events.import", "tickets.manage", "organizers.manage", "checkin.manage", "attendees.view", "gigs.view", "gigs.edit", "gigs.publish", "providers.review", "bookings.manage", "bookings.disputes", "artists.view", "artists.edit", "artists.publish", "artists.claims", "inquiries.view"] },
-  growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage"] },
+  growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage", "recognition.view", "nominations.manage", "redemptions.fulfill", "tokens.view"] },
   finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view", "directory.entitlements", "jobs.view", "employers.view", "plans.manage", "credits.adjust", "events.view", "bookings.finance", "gigs.view", "bookings.disputes"] },
-  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as", "jobs.view", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "attendees.view", "gigs.view", "bookings.manage", "artists.view", "inquiries.view"] },
+  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as", "jobs.view", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "attendees.view", "gigs.view", "bookings.manage", "artists.view", "inquiries.view", "recognition.view", "tokens.view"] },
   privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view"] },
   technical: { label: "Technical Administrator", caps: ["portal.view", "settings.system", "audit.view"] },
 } satisfies Record<string, { label: string; caps: Cap[] }>;

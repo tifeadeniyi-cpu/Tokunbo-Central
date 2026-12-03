@@ -41,7 +41,6 @@ export const MORE: NavItem[] = [
   { key: "newsletter", label: "Newsletter", href: "/manage/newsletter/", cap: "comms.manage", status: "partial", icon: "mail" },
   { key: "homepage", label: "Homepage & Merchandising", href: "/manage/m/homepage/", cap: "content.publish", status: "planned", icon: "layout" },
   { key: "requests", label: "Service Requests", href: "/manage/m/requests/", cap: "directory.manage", status: "planned", icon: "send" },
-  { key: "recognition", label: "Recognition & Spotlights", href: "/manage/m/recognition/", cap: "community.moderate", status: "planned", icon: "star" },
   { key: "resources", label: "Resources, Travel & Data", href: "/manage/m/resources/", cap: "content.edit", status: "planned", icon: "globe" },
   { key: "analytics", label: "Analytics & Reports", href: "/manage/m/analytics/", cap: "finance.view", status: "planned", icon: "chart" },
 ];
