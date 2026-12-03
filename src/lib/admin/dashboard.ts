@@ -110,7 +110,7 @@ export type BoardCard = { key: string; title: string; source: string; ref: strin
 export type Board = { columns: Record<BoardCard["column"], { total: number; cards: BoardCard[] }>; sources: string[]; missing: string[] };
 
 const STATUS: Record<string, string> = { pending: "Pending", draft: "Draft", open: "Flagged", needs_evidence: "Needs evidence", changes_requested: "Changes requested", in_review: "In review", waiting: "Waiting on submitter", new: "New", not_started: "Not started", scheduled: "Scheduled" };
-const MODULE: Record<string, string> = { claim: "Directory", listing: "Directory", dirsub: "Directory", review: "Directory", story: "Content", forum: "Community", flag: "Community", advert: "Campaigns", job: "Jobs", event: "Events", artist_claim: "Artists", release: "Artists", gig: "Gigs", gig_case: "Gigs" };
+const MODULE: Record<string, string> = { claim: "Directory", listing: "Directory", dirsub: "Directory", review: "Directory", story: "Content", forum: "Community", flag: "Community", advert: "Campaigns", job: "Jobs", event: "Events", artist_claim: "Artists", release: "Artists", gig: "Gigs", gig_case: "Gigs", recognition: "Recognition", nomination: "Recognition" };
 
 /**
  * One board over the existing queues. Overdue = unresolved and past its due time. In progress = not overdue and
@@ -122,7 +122,7 @@ export async function board(staff: Staff, types: QueueType[], mine: boolean, per
   const cards: BoardCard[] = [];
   const totals = { review: 0, progress: 0, overdue: 0 };
   const sources: string[] = [];
-  const missing: string[] = ["Recognition production (its tables haven't moved from WordPress yet)"];
+  const missing: string[] = [];
   const jobs: Promise<void>[] = [];
   const me = mine ? staff.id : null;
 

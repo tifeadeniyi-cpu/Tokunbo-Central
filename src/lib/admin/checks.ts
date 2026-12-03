@@ -85,6 +85,34 @@ export async function checksFor(type: string, id: string): Promise<Check[]> {
     return merge([{ key: "links", label: "No external links", required: false, manual: false, ok: !/https?:\/\//i.test(p.body) }],
       [{ key: "rules", label: "Post follows the community rules" }], state);
   }
+  if (type === "recognition") {
+    const [r] = (await sql`select to_user_id, to_name, funding, token_cost, debit_entry_id, flagged, visibility from recognitions where id = ${id}`) as Record<string, unknown>[];
+    if (!r) return [];
+    const needsDebit = r.funding === "tokens" && Number(r.token_cost) > 0;
+    return merge([
+      { key: "recipient", label: r.to_user_id ? "Recipient is a member" : "Recipient isn't a member yet (named only)", required: false, manual: false, ok: Boolean(r.to_user_id) },
+      { key: "debit", label: needsDebit ? (r.debit_entry_id ? "Token debit posted" : "Token debit missing") : "No token debit needed", required: needsDebit, manual: false, ok: !needsDebit || Boolean(r.debit_entry_id), hint: needsDebit && !r.debit_entry_id ? "The sender's tokens were never debited. Ask them to send it again rather than approving." : undefined },
+      { key: "notflagged", label: r.flagged ? "Flagged for a closer look" : "Not flagged", required: false, manual: false, ok: !r.flagged },
+    ], [
+      { key: "guidelines", label: "Message reviewed against the community guidelines" },
+      { key: "visibility", label: `Visibility preference respected (${String(r.visibility)})` },
+      { key: "attribution", label: "Attribution preference confirmed (sender named or kept private as asked)" },
+      { key: "privacy", label: r.to_user_id ? "No private details about the recipient in the message" : "Recipient consent or privacy checked before naming a non-member publicly" },
+    ], state);
+  }
+  if (type === "nomination") {
+    const [n] = (await sql`select funding, funding_state, consent from spotlight_nominations where id = ${id}`) as Record<string, unknown>[];
+    if (!n) return [];
+    const funded = n.funding === "waived" || n.funding_state === "paid";
+    return merge([
+      { key: "funded", label: funded ? (n.funding === "waived" ? "Fee waived" : "Funding received") : "Funding not received", required: true, manual: false, ok: funded, hint: funded ? undefined : "Accept after the tokens are debited or the card payment is recorded, or waive the fee." },
+      { key: "consent", label: n.consent === "granted" ? "Nominee consent recorded" : "Nominee consent not recorded yet (needed before publishing)", required: false, manual: false, ok: n.consent === "granted" },
+    ], [
+      { key: "narrative", label: "Narrative reviewed against the community guidelines" },
+      { key: "facts", label: "Key facts checked (name, city, achievement)" },
+      { key: "images", label: "Images are the nominee's own or cleared for use", required: false },
+    ], state);
+  }
   if (type === "flag") return merge([], [{ key: "context", label: "Read the surrounding conversation, not just the flagged text" }, { key: "history", label: "Checked the author's earlier moderation history" }], state);
   return merge([], [], state);
 }
