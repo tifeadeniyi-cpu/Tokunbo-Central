@@ -15,6 +15,8 @@ export const CAPS = [
   "content.edit", "content.publish",
   "directory.manage", "directory.publish", "directory.claims", "directory.transfer", "directory.verify", "directory.reviews",
   "directory.corrections", "directory.import", "directory.merge", "directory.entitlements", "directory.archive", "directory.export",
+  "jobs.view", "jobs.edit", "jobs.publish", "jobs.safety", "jobs.close", "employers.view", "employers.restrict",
+  "candidates.view", "candidates.resumes", "applications.view", "applications.support", "plans.manage", "credits.adjust", "jobs.export",
   "finance.view", "finance.refund",
   "tokens.view", "tokens.adjust",
   "comms.manage",
@@ -26,13 +28,13 @@ export type Cap = (typeof CAPS)[number];
 
 export const PRESETS = {
   owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => c !== "icount.view") as Cap[] },
-  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "finance.view", "tokens.view", "audit.view"] },
+  operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "finance.view", "tokens.view", "audit.view", "jobs.view", "jobs.edit", "jobs.close", "employers.view", "candidates.view", "applications.view", "applications.support"] },
   editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish"] },
-  moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend"] },
-  marketplace: { label: "Marketplace Manager", caps: ["portal.view", "queue.review", "queue.assign", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "directory.import", "directory.merge"] },
+  moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend", "jobs.view", "jobs.safety"] },
+  marketplace: { label: "Marketplace Manager", caps: ["portal.view", "queue.review", "queue.assign", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "directory.import", "directory.merge", "jobs.view", "jobs.edit", "jobs.publish", "jobs.safety", "jobs.close", "employers.view", "employers.restrict", "candidates.view", "applications.view"] },
   growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage"] },
-  finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view", "directory.entitlements"] },
-  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as"] },
+  finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view", "directory.entitlements", "jobs.view", "employers.view", "plans.manage", "credits.adjust"] },
+  support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as", "jobs.view", "employers.view", "candidates.view", "applications.view", "applications.support"] },
   privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view"] },
   technical: { label: "Technical Administrator", caps: ["portal.view", "settings.system", "audit.view"] },
 } satisfies Record<string, { label: string; caps: Cap[] }>;

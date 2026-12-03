@@ -325,6 +325,23 @@ async function Detail({ item, staff }: { item: QueueRow; staff: Staff }): Promis
       footnote: "Legitimate negative reviews stay up. The listing's paid tier has no bearing on this decision.",
     };
   }
+  if (item.type === "job") {
+    const [r] = (await sql`select s.flags, s.findings, s.source, j.id job_id, j.title, j.description, j.publication, j.safety, j.entitlement, j.hiring_entity, j.company_name
+      from job_safety_reviews s join jobs j on j.id = s.job_id where s.id = ${item.id}`) as Record<string, unknown>[];
+    return {
+      states: [{ label: String(r?.entitlement) === "none" ? "Not paid" : "Paid or credited", tone: "" }, { label: `Job: ${String(r?.publication ?? "").replace(/_/g, " ")}`, tone: "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Job</dt><dd><a href={`/manage/jobs/?open=${String(r?.job_id)}`}>#{String(r?.job_id)} {String(r?.title ?? "")}</a> · {String(r?.hiring_entity) === "household" ? "Private household" : String(r?.company_name || "—")}</dd>
+          <dt>Signals</dt><dd style={{ whiteSpace: "pre-line" }}>{String(r?.findings || "No automated findings")}</dd>
+          <dt>Full review</dt><dd><a href={`/manage/jobs/?tab=safety&open=${item.id}`}>Open in Jobs &amp; Careers</a> for the employer history, revisions and evidence.</dd>
+        </dl>
+      ),
+      evidence: <div className="quote">{plain(String(r?.description ?? ""), 6000)}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Pass safety checks", rejectLabel: "Reject job",
+      footnote: "Automated flags are signals, not decisions. Passing a paid job that was waiting on review publishes it; payment alone never skips a hold. A rejected live job is suspended, not deleted.",
+    };
+  }
   if (item.type === "story") {
     const [s] = (await sql`select * from content_submissions where id = ${item.id}`) as Record<string, string | boolean>[];
     return {

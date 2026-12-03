@@ -310,3 +310,4 @@ form.filters[method="get"] > details.more > div > select, form.filters[method="g
 .adm-body { grid-template-columns: minmax(0, 1fr); }
 form.filters[method="get"] > .seg { justify-self: start; margin: 0; }
 form.filters[method="get"] > button { justify-self: start; }
+.tbl-wrap + h3, .pager + h3, details + h3, .list + h3, .empty + h3, dl + h3, p + h3 { margin-top: 18px; }
