@@ -53,7 +53,7 @@ export default async function Artists({ searchParams }: { searchParams: Promise<
       </section>
       <div className={panel && !expanded ? "split" : ""}>
         {!expanded && (
-          <section className="panel">
+          <section className="panel" data-autoopen={["profiles", "claims", "releases", "inquiries"].includes(tab) ? "" : undefined}>
             <nav className="tabs" aria-label="Artists sections">
               {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "profiles" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
             </nav>

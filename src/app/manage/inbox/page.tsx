@@ -342,6 +342,44 @@ async function Detail({ item, staff }: { item: QueueRow; staff: Staff }): Promis
       footnote: "Automated flags are signals, not decisions. Passing a paid job that was waiting on review publishes it; payment alone never skips a hold. A rejected live job is suspended, not deleted.",
     };
   }
+  if (item.type === "artist_claim") {
+    const [c] = (await sql`select c.relationship, c.evidence, c.payment_ref, c.artist_id, p.name artist, p.rep_user_id, c.claimant_id, r.name rep_name, u.name claimant
+      from artist_claims c join artist_profiles p on p.id = c.artist_id join "user" u on u.id = c.claimant_id left join "user" r on r.id = p.rep_user_id where c.id = ${item.id}`) as Record<string, string | null>[];
+    const conflict = Boolean(c?.rep_user_id && c.rep_user_id !== c.claimant_id);
+    return {
+      states: [{ label: conflict ? `Has a representative: ${c?.rep_name ?? "member"}` : "No verified representative", tone: conflict ? "bad" : "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Artist</dt><dd><a href={`/manage/artists/?open=${String(c?.artist_id)}`}>#{String(c?.artist_id)} {String(c?.artist ?? "")}</a></dd>
+          <dt>Claimant</dt><dd>{String(c?.claimant ?? "")} · {String(c?.relationship ?? "")}</dd>
+          <dt>Payment</dt><dd>{c?.payment_ref || "None recorded"} (payment is not proof of representation)</dd>
+          <dt>Full review</dt><dd><a href={`/manage/artists/?tab=claims&open=${item.id}`}>Open in Artists</a>{conflict ? " to transfer representation, which tells the current representative." : " for other claims on this artist."}</dd>
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(c?.evidence || "No evidence supplied.")}</div>,
+      decisions: conflict ? ["changes", "reject", "reopen"] : ["approve", "changes", "reject", "reopen"], approveLabel: "Approve representative", rejectLabel: "Reject claim",
+      footnote: "Approving makes the claimant the verified representative. Other open claims on the artist are marked disputed for review. A payment never counts as evidence.",
+    };
+  }
+  if (item.type === "release") {
+    const [r] = (await sql`select r.title, r.kind, r.release_date, r.links, r.rights_confirmed, r.credits, r.publication,
+      (select string_agg(p.name || case when x.role = 'featured' then ' (featured)' else '' end, ', ') from artist_release_artists x join artist_profiles p on p.id = x.artist_id where x.release_id = r.id) artists
+      from artist_releases r where r.id = ${item.id}`) as Record<string, unknown>[];
+    const links = (r?.links ?? {}) as Record<string, string>;
+    return {
+      states: [{ label: r?.rights_confirmed ? "Rights confirmed" : "Rights not confirmed", tone: r?.rights_confirmed ? "ok" : "bad" }, { label: `Publication: ${String(r?.publication ?? "")}`, tone: "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Release</dt><dd><a href={`/manage/artists/?tab=releases&open=${item.id}`}>#{item.id} {String(r?.title ?? "")}</a> · {String(r?.kind ?? "")}</dd>
+          <dt>Artists</dt><dd>{String(r?.artists ?? "None linked")}</dd>
+          <dt>Links</dt><dd>{Object.entries(links).filter(([, v]) => v).map(([k, v], i) => <span key={k}>{i ? " · " : ""}<a href={v} target="_blank" rel="noopener nofollow">{k.replace("_", " ")}</a></span>)}{Object.values(links).some(Boolean) ? null : "None"}</dd>
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(r?.credits || "No credits supplied.")}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve release", rejectLabel: "Reject release",
+      footnote: "Approval doesn't publish: publishing is a separate step in Artists. Approval needs confirmed rights and an official link.",
+    };
+  }
   if (item.type === "event") {
     const [r] = (await sql`select e.title, e.starts_at, e.timezone, e.description_html, e.path, a.ticketing_mode, a.external_url, a.listing_fee_state, a.publication, a.source, o.name organizer
       from events e join event_admin a on a.event_wp_id = e.wp_id left join event_organizers o on o.id = a.organizer_id where e.wp_id = ${item.id}`) as Record<string, unknown>[];

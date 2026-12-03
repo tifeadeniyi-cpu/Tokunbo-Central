@@ -57,22 +57,21 @@ export async function Profiles({ sp, staff }: { sp: SP; staff: Staff }) {
       </form>
       {shown.length === 0 ? <div className="empty"><b>{filtered ? "No artists match these filters." : "No artist profiles yet."}</b>{filtered ? <a href={BASE}>Clear filters</a> : "Profiles are created from the music page's artist list when the database update runs."}</div> : (
         <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th><span className="sr-only">Portrait</span></th><th>Artist</th><th>Genres</th><th>Based in</th><th>Ownership</th><th>Placement</th><th>Publication</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Artist</th><th>Ownership</th><th>Placement</th><th>Publication</th></tr></thead>
           <tbody>{shown.map((a) => (
             <tr key={a.id} className={sp.open === String(a.id) ? "sel" : undefined}>
-              <td style={{ width: 52 }}>{a.portrait_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={a.portrait_url} alt="" width={40} height={40} loading="lazy" style={{ borderRadius: "50%", objectFit: "cover" }} /> : <span className="thumb" style={{ width: 40, height: 40, borderRadius: "50%" }}><Icon name="mic" size={16} /></span>}</td>
-              <td><a className="ttl" href={link(BASE, sp, { open: String(a.id) })}>{a.name}</a><span className="sub">#{a.id}{a.roots.length ? ` · roots: ${a.roots.join(", ")}` : ""}</span></td>
-              <td>{a.genres.join(", ") || <span className="muted">—</span>}</td>
-              <td>{basedIn(a) || <span className="muted">—</span>}</td>
+              <td><div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                {a.portrait_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={a.portrait_url} alt="" width={40} height={40} loading="lazy" style={{ borderRadius: "50%", objectFit: "cover", flex: "none" }} /> : <span className="thumb" style={{ width: 40, height: 40, borderRadius: "50%", flex: "none" }}><Icon name="mic" size={16} /></span>}
+                <span style={{ minWidth: 0 }}><a className="ttl" href={link(BASE, sp, { open: String(a.id) })}>{a.name}</a><span className="sub">{[a.genres.join(", "), basedIn(a)].filter(Boolean).join(" · ") || `#${a.id}`}</span></span>
+              </div></td>
               <td>{a.rep_user_id ? <>{a.rep_name ?? "Member"}<span className="sub">{REL_LABEL[a.rep_relationship] ?? "Representative"}{a.rep_verified_at ? " · verified" : ""}</span></> : <span className="muted">Unclaimed</span>}</td>
               <td><Pill v={placement(a)} /></td>
               <td><Pill v={PUB_LABEL[a.publication]} /></td>
-              <td className="nowrap"><a href={link(BASE, sp, { open: String(a.id) })}>Open</a></td>
             </tr>
           ))}</tbody>
         </table></div>
       )}
-      <div className="pager"><span>Page {page}</span>{page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}</div>
+      <div className="pager"><span>Showing {shown.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + shown.length}</span>{page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}</div>
     </>
   );
 }
@@ -91,7 +90,7 @@ export async function ArtistPanel({ id, sp, staff, expanded }: { id: string; sp:
   const here = link(BASE, sp);
   const H = () => <><input type="hidden" name="artist" value={a.id} /><input type="hidden" name="return" value={here} /></>;
   const [releases, inquiries, claims, placements] = await Promise.all([
-    sql`select r.id, r.title, r.kind, r.release_date, r.review, r.publication, x.role from artist_releases r join artist_release_artists x on x.release_id = r.id where x.artist_id = ${a.id} order by r.release_date desc nulls last limit 30` as unknown as Promise<{ id: number; title: string; kind: string; release_date: string | null; review: string; publication: string; role: string }[]>,
+    sql`select r.id, r.title, r.kind, r.release_date::text release_date, r.review, r.publication, x.role from artist_releases r join artist_release_artists x on x.release_id = r.id where x.artist_id = ${a.id} order by r.release_date desc nulls last limit 30` as unknown as Promise<{ id: number; title: string; kind: string; release_date: string | null; review: string; publication: string; role: string }[]>,
     can(staff, "inquiries.view") ? sql`select id, event_type, requested_at, stage, created_at from artist_inquiries where artist_id = ${a.id} order by created_at desc limit 20` as unknown as Promise<{ id: number; event_type: string; requested_at: string | null; stage: string; created_at: string }[]> : Promise.resolve(null),
     sql`select c.id, c.relationship, c.status, c.created_at, u.name from artist_claims c join "user" u on u.id = c.claimant_id where c.artist_id = ${a.id} order by c.created_at desc limit 10` as unknown as Promise<{ id: number; relationship: string; status: string; created_at: string; name: string }[]>,
     sql`select slot, basis, starts_at, ends_at, status, delivery from artist_placements where artist_id = ${a.id} and status <> 'cancelled' order by starts_at desc limit 10` as unknown as Promise<{ slot: string; basis: string; starts_at: string; ends_at: string; status: string; delivery: string }[]>,
