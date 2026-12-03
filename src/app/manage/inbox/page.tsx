@@ -9,6 +9,7 @@ import { Flash } from "@/lib/admin/work";
 import { link } from "@/lib/admin/url";
 import { Icon } from "@/components/admin/Icon";
 import { OUTCOME } from "@/lib/admin/gigs";
+import { RECOG_CATS, DEST, SPOT_CATS, CONSENT, FUNDING } from "@/lib/admin/tokens";
 import { RecordTimeline } from "@/components/admin/Timeline";
 import { RecordMessages, Checklist } from "@/components/admin/Messages";
 import { decide, assign, setFlags, note, toggleCheck } from "./actions";
@@ -379,6 +380,40 @@ async function Detail({ item, staff }: { item: QueueRow; staff: Staff }): Promis
       evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(r?.credits || "No credits supplied.")}</div>,
       decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve release", rejectLabel: "Reject release",
       footnote: "Approval doesn't publish: publishing is a separate step in Artists. Approval needs confirmed rights and an official link.",
+    };
+  }
+  if (item.type === "recognition") {
+    const [r] = (await sql`select r.title, r.category, r.reason_key, r.message, r.context, r.visibility, r.show_sender, r.destination, r.token_cost, r.funding, r.debit_entry_id, r.publication, r.attribution,
+      coalesce(t.name, r.to_name) recipient, f.name sender from recognitions r left join "user" t on t.id = r.to_user_id left join "user" f on f.id = r.from_user_id where r.id = ${item.id}`) as Record<string, unknown>[];
+    return {
+      states: [{ label: Number(r?.token_cost) > 0 ? (r?.debit_entry_id ? `Token debit posted · ${String(r.token_cost)}` : "Token debit missing") : "No token cost", tone: Number(r?.token_cost) > 0 && !r?.debit_entry_id ? "bad" : "ok" }, { label: `Publication: ${String(r?.publication ?? "")}`, tone: "" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Recognition</dt><dd><a href={`/manage/tokens/?open=${item.id}`}>#{item.id} {String(r?.title || RECOG_CATS[String(r?.category)] || "Recognition")}</a></dd>
+          <dt>From</dt><dd>{String(r?.sender ?? (r?.attribution === "team" ? "Tokunbo team" : "Staff"))}{r?.show_sender ? "" : " (asked not to be named publicly)"}</dd>
+          <dt>Recognizing</dt><dd>{String(r?.recipient ?? "")}</dd>
+          <dt>Visibility</dt><dd>{String(r?.visibility ?? "")} · {DEST[String(r?.destination)] ?? String(r?.destination ?? "")}</dd>
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(r?.message ?? "")}{r?.context ? `\n\nContext: ${String(r.context)}` : ""}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Approve recognition", rejectLabel: "Reject recognition",
+      footnote: "Approval doesn't publish: publishing is a separate step in Recognition & Tokens. A token payment never publishes on its own. If a member-funded recognition is rejected, refund it there.",
+    };
+  }
+  if (item.type === "nomination") {
+    const [n] = (await sql`select nominee_name, nominee_city, category, narrative, links, funding, funding_state, consent, stage, target_date from spotlight_nominations where id = ${item.id}`) as Record<string, unknown>[];
+    return {
+      states: [{ label: CONSENT[String(n?.consent)]?.[0] ?? "", tone: n?.consent === "granted" ? "ok" : "warn" }, { label: `${String(n?.funding ?? "")} · ${FUNDING[String(n?.funding_state)]?.[0] ?? ""}`, tone: n?.funding_state === "paid" || n?.funding === "waived" ? "ok" : "bad" }, review],
+      overview: (
+        <dl className="kv">
+          <dt>Nomination</dt><dd><a href={`/manage/tokens/?tab=nominations&open=${item.id}`}>#{item.id} {String(n?.nominee_name ?? "")}</a>{n?.nominee_city ? ` · ${String(n.nominee_city)}` : ""}</dd>
+          <dt>Category</dt><dd>{SPOT_CATS[String(n?.category)] ?? String(n?.category ?? "")}</dd>
+          <dt>Links</dt><dd style={{ whiteSpace: "pre-wrap" }}>{String(n?.links || "None")}</dd>
+        </dl>
+      ),
+      evidence: <div className="quote" style={{ whiteSpace: "pre-wrap" }}>{String(n?.narrative ?? "")}</div>,
+      decisions: ["approve", "changes", "reject", "reopen"], approveLabel: "Accept nomination", rejectLabel: "Decline nomination",
+      footnote: "Accepting needs funding (tokens debited, card payment recorded, or fee waived). Publishing is blocked until the nominee's consent is recorded. Declining a funded nomination marks it refund due.",
     };
   }
   if (item.type === "gig") {

@@ -4,6 +4,7 @@ import { applySafetyDecision } from "@/lib/admin/jobs";
 import { applyEventDecision } from "@/lib/admin/events";
 import { applyClaimDecision, applyReleaseDecision } from "@/lib/admin/artists";
 import { applyGigDecision, applyCaseDecision } from "@/lib/admin/gigs";
+import { applyRecognitionDecision, applyNominationDecision } from "@/lib/admin/tokens";
 import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
@@ -37,6 +38,8 @@ const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: 
   release: { approve: { label: "Release approved (not yet published)", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Release rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   gig: { approve: { label: "Gig approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Gig rejected", needsReason: true }, reopen: { label: "Back in review", needsReason: true } },
   gig_case: { approve: { label: "Case upheld (no money moved)", needsReason: true }, changes: { label: "Information requested", needsReason: true }, reject: { label: "Case not upheld", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  recognition: { approve: { label: "Recognition approved (not yet published)", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Recognition rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  nomination: { approve: { label: "Nomination accepted", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Nomination declined", needsReason: true }, reopen: { label: "Back under review", needsReason: true } },
   event: { approve: { label: "Event approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Event rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
 
@@ -54,6 +57,8 @@ async function submitterOf(type: QueueType, id: string): Promise<{ userId: strin
     job: sql`select u.id user_id, u.email, u.name from job_safety_reviews s join jobs j on j.id = s.job_id join "user" u on u.id = j.employer_user_id where s.id = ${id}`,
     artist_claim: sql`select u.id user_id, u.email, u.name from artist_claims c join "user" u on u.id = c.claimant_id where c.id = ${id}`,
     release: Promise.resolve([]),
+    recognition: sql`select u.id user_id, u.email, u.name from recognitions r join "user" u on u.id = r.from_user_id where r.id = ${id}`,
+    nomination: sql`select u.id user_id, u.email, u.name from spotlight_nominations n join "user" u on u.id = n.nominator_id where n.id = ${id}`,
     gig: sql`select u.id user_id, u.email, u.name from gigs g join gig_providers p on p.id = g.provider_id join "user" u on u.id = p.user_id where g.id = ${id}`,
     gig_case: sql`select u.id user_id, coalesce(u.email, '') email, coalesce(u.name, '') name from gig_cases c join gig_bookings b on b.id = c.booking_id join "user" u on u.id = b.buyer_user_id where c.id = ${id}`,
     event: sql`select u.id user_id, u.email, u.name from event_admin a join event_organizers o on o.id = a.organizer_id join "user" u on u.id = o.user_id where a.event_wp_id = ${id}`,
@@ -152,6 +157,13 @@ export async function decide(form: FormData) {
     before = r.before;
     after = r.after;
     revalidatePath("/manage/artists/");
+  } else if (type === "recognition" || type === "nomination") {
+    // Same rules as Recognition & Tokens: required checks first; approval never publishes; refunds go through the ledger there.
+    const r = type === "recognition" ? await applyRecognitionDecision(staff, id, decision, reason) : await applyNominationDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/tokens/");
   } else if (type === "gig") {
     // Same rule as Gigs & Bookings: needs an unrestricted provider and a free slot or a paid/waived listing fee.
     const r = await applyGigDecision(staff, id, decision, reason);

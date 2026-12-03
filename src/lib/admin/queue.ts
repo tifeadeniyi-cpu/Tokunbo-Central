@@ -21,6 +21,8 @@ export const QUEUE_TYPES = {
   release: { label: "Release review", team: "Editorial", cap: "releases.manage" },
   gig: { label: "Gig listing review", team: "Marketplace", cap: "gigs.publish" },
   gig_case: { label: "Booking cancellation or dispute", team: "Marketplace", cap: "bookings.disputes" },
+  recognition: { label: "Recognition review", team: "Moderation", cap: "recognition.review" },
+  nomination: { label: "Spotlight nomination", team: "Editorial", cap: "nominations.manage" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -104,6 +106,20 @@ const BASE = `
       c.status not in ('open','info_requested','escalated')
     from gig_cases c join gig_bookings b on b.id = c.booking_id left join gigs g on g.id = b.gig_id left join "user" bu on bu.id = b.buyer_user_id
     where c.status in ('open','info_requested','escalated') or exists (select 1 from admin_work w where w.object_type = 'gig_case' and w.object_id = c.id::text)
+    union all
+    select 'recognition', r.id::text, 'Recognition: ' || coalesce(nullif(r.title, ''), coalesce(t.name, r.to_name)),
+      'For ' || coalesce(t.name, r.to_name) || case when r.flagged then ' · flagged' else '' end || case when r.token_cost > 0 then ' · ' || r.token_cost || ' tokens' else '' end,
+      coalesce(f.name, case r.attribution when 'team' then 'Tokunbo team' else 'Staff' end), r.created_at,
+      case r.review when 'submitted' then 'pending' when 'changes_requested' then 'needs_evidence' else r.review end, r.review in ('approved','rejected')
+    from recognitions r left join "user" t on t.id = r.to_user_id left join "user" f on f.id = r.from_user_id
+    where r.review in ('submitted','in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'recognition' and w.object_id = r.id::text)
+    union all
+    select 'nomination', n.id::text, 'Spotlight: ' || n.nominee_name,
+      initcap(replace(n.funding, '_', ' ')) || ' · ' || replace(n.funding_state, '_', ' ') || ' · consent ' || replace(n.consent, '_', ' '),
+      coalesce(u.name, n.nominator_name), n.created_at,
+      case n.stage when 'submitted' then 'pending' when 'changes_requested' then 'needs_evidence' when 'under_review' then 'in_review' else n.stage end, n.stage not in ('submitted','under_review','changes_requested')
+    from spotlight_nominations n left join "user" u on u.id = n.nominator_id
+    where n.stage in ('submitted','under_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'nomination' and w.object_id = n.id::text)
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,
