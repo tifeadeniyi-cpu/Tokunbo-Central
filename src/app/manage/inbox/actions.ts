@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { applySafetyDecision } from "@/lib/admin/jobs";
 import { applyEventDecision } from "@/lib/admin/events";
+import { applyClaimDecision, applyReleaseDecision } from "@/lib/admin/artists";
 import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
@@ -31,6 +32,8 @@ const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: 
   advert: { approve: { label: "Creative approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Order rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   dirsub: { approve: { label: "Submission approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Submission rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   job: { approve: { label: "Safety checks passed", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Job rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  artist_claim: { approve: { label: "Claim approved; representative set", needsReason: false }, changes: { label: "Evidence requested", needsReason: true }, reject: { label: "Claim rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  release: { approve: { label: "Release approved (not yet published)", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Release rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   event: { approve: { label: "Event approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Event rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
 
@@ -46,6 +49,8 @@ async function submitterOf(type: QueueType, id: string): Promise<{ userId: strin
     dirsub: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
     listing: Promise.resolve([]),
     job: sql`select u.id user_id, u.email, u.name from job_safety_reviews s join jobs j on j.id = s.job_id join "user" u on u.id = j.employer_user_id where s.id = ${id}`,
+    artist_claim: sql`select u.id user_id, u.email, u.name from artist_claims c join "user" u on u.id = c.claimant_id where c.id = ${id}`,
+    release: Promise.resolve([]),
     event: sql`select u.id user_id, u.email, u.name from event_admin a join event_organizers o on o.id = a.organizer_id join "user" u on u.id = o.user_id where a.event_wp_id = ${id}`,
   };
   const rows = (await q[type]) as { user_id: string | null; email: string; name: string }[];
@@ -128,6 +133,20 @@ export async function decide(form: FormData) {
     before = r.before;
     after = r.after;
     revalidatePath("/manage/jobs/");
+  } else if (type === "artist_claim") {
+    // Same rule as Artists: never approves over a different verified representative (that needs the transfer workflow there).
+    const r = await applyClaimDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    await audit(staff, { action: `artist.claim_${decision}`, type: "artist", id: String(r.artist), reason, before: r.before, after: { claim: id, ...(r.after as object) } });
+    revalidatePath("/manage/artists/");
+  } else if (type === "release") {
+    const r = await applyReleaseDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/artists/");
   } else if (type === "event") {
     const r = await applyEventDecision(staff, id, decision, reason);
     if (!r.ok) done(form, FALLBACK, r.why, "err");

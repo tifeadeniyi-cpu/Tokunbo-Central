@@ -17,6 +17,8 @@ export const QUEUE_TYPES = {
   dirsub: { label: "Directory submission", team: "Marketplace", cap: "directory.manage" },
   job: { label: "Job safety review", team: "Marketplace", cap: "jobs.safety" },
   event: { label: "Event submission", team: "Marketplace", cap: "events.publish" },
+  artist_claim: { label: "Artist representative claim", team: "Moderation", cap: "artists.claims" },
+  release: { label: "Release review", team: "Editorial", cap: "releases.manage" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -73,6 +75,19 @@ const BASE = `
       case a.publication when 'in_review' then 'pending' else a.publication end, a.publication not in ('in_review','changes_requested')
     from event_admin a join events e on e.wp_id = a.event_wp_id left join event_organizers o on o.id = a.organizer_id
     where a.publication in ('in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'event' and w.object_id = e.wp_id::text)
+    union all
+    select 'artist_claim', c.id::text, 'Artist: ' || p.name,
+      initcap(c.relationship) || ' claim' || case when p.rep_user_id is not null and p.rep_user_id <> c.claimant_id then ' · has a representative' else '' end,
+      coalesce(u.name, ''), c.created_at,
+      case c.status when 'submitted' then 'pending' when 'needs_info' then 'needs_evidence' when 'disputed' then 'in_review' else c.status end,
+      c.status not in ('submitted','needs_info','disputed')
+    from artist_claims c join artist_profiles p on p.id = c.artist_id left join "user" u on u.id = c.claimant_id
+    union all
+    select 'release', r.id::text, 'Release: ' || r.title,
+      initcap(r.kind) || coalesce(' · ' || (select string_agg(p.name, ', ') from artist_release_artists x join artist_profiles p on p.id = x.artist_id where x.release_id = r.id and x.role = 'primary'), ''),
+      coalesce(u.name, ''), r.updated_at, case r.review when 'in_review' then 'pending' else r.review end, r.review not in ('in_review','changes_requested')
+    from artist_releases r left join "user" u on u.id = r.created_by
+    where r.review in ('in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'release' and w.object_id = r.id::text)
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,

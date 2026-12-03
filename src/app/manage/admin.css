@@ -476,3 +476,4 @@ html.adm-js form.filters[method="get"] > details.more:not([open]) { flex: 0 0 au
   .g4 > .kpi .ico, .g4 > .kpi .sub { display: none; }
   .g4 > .kpi .val { font-size: 1.5rem; }
 }
+.kv dd .sub { display: block; color: var(--a-muted); font-size: .8rem; }
