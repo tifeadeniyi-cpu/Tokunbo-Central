@@ -31,8 +31,8 @@ export async function getListing(id: string): Promise<Listing | null> {
       l.phone, l.blurb, l.content_html, l.tier, l.modified_at,
       coalesce(m.source_url, (select mm.source_url from media mm where mm.attached_to = l.wp_id order by mm.wp_id limit 1)) as featured,
       m.alt as featured_alt
-    from listings l left join media m on m.wp_id = l.featured_media_wp
-    where l.wp_id = ${id} and l.status = 'publish'`) as Listing[];
+    from public_listings l left join media m on m.wp_id = l.featured_media_wp
+    where l.wp_id = ${id}`) as Listing[];
   return rows[0] ?? null;
 }
 
@@ -96,8 +96,8 @@ export async function searchListings(kind: DirectoryKind, f: { q: string; catego
         6371 * 2 * asin(sqrt(power(sin(radians(l.lat - ${lat}::float8) / 2), 2)
           + cos(radians(${lat}::float8)) * cos(radians(l.lat)) * power(sin(radians(l.lon - ${lon}::float8) / 2), 2))) end as dist_km,
       count(*) over()::int as total
-    from listings l left join media m on m.wp_id = l.featured_media_wp
-    where l.directory = ${kind}::directory_kind and l.status = 'publish'
+    from public_listings l left join media m on m.wp_id = l.featured_media_wp
+    where l.directory = ${kind}::directory_kind
       and (${f.q} = '' or l.name ilike ${like} or l.city ilike ${like} or l.category ilike ${like} or l.blurb ilike ${like})
       and (${f.category} = '' or l.category ilike ${cat})
       and (${f.country} = '' or l.country = ${f.country})
@@ -109,19 +109,19 @@ export async function searchListings(kind: DirectoryKind, f: { q: string; catego
 /** Every mapped listing in a directory, for the hub map (name, city and coordinates only). */
 export async function mapPoints(kind: DirectoryKind) {
   return (await sql`
-    select name, city, lat, lon, path from listings
-    where directory = ${kind}::directory_kind and status = 'publish' and lat is not null and lon is not null`) as { name: string; city: string; lat: number; lon: number; path: string }[];
+    select name, city, lat, lon, path from public_listings
+    where directory = ${kind}::directory_kind and lat is not null and lon is not null`) as { name: string; city: string; lat: number; lon: number; path: string }[];
 }
 
 export async function directoryFacets(kind: DirectoryKind) {
   const r = (await sql`
     select
       (select coalesce(json_agg(c order by c), '[]') from (select distinct trim(unnest(string_to_array(category, ','))) c
-         from listings where directory = ${kind}::directory_kind and status = 'publish') x where c <> '') as categories,
-      (select coalesce(json_agg(country order by country), '[]') from (select distinct country from listings
-         where directory = ${kind}::directory_kind and status = 'publish' and country <> '') y) as countries,
-      (select count(*)::int from listings where directory = ${kind}::directory_kind and status = 'publish') as total,
-      (select count(distinct city)::int from listings where directory = ${kind}::directory_kind and status = 'publish' and city <> '') as cities`) as
+         from public_listings where directory = ${kind}::directory_kind) x where c <> '') as categories,
+      (select coalesce(json_agg(country order by country), '[]') from (select distinct country from public_listings
+         where directory = ${kind}::directory_kind and country <> '') y) as countries,
+      (select count(*)::int from public_listings where directory = ${kind}::directory_kind) as total,
+      (select count(distinct city)::int from public_listings where directory = ${kind}::directory_kind and city <> '') as cities`) as
     { categories: string[]; countries: string[]; total: number; cities: number }[];
   return r[0]!;
 }

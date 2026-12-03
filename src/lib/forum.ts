@@ -40,7 +40,7 @@ export async function listForums() {
     select f.id::text, f.slug, f.title, f.description, f.icon, f.color,
       (select count(*)::int from forum_topics t where t.forum_id = f.id and t.status = 'publish' and not t.private) topics,
       (select count(*)::int from forum_posts p join forum_topics t on t.id = p.topic_id where t.forum_id = f.id and p.status = 'publish' and not p.private and not t.private) posts
-    from forums f where not f.is_cat order by f.sort, f.id`) as Forum[];
+    from public_forums f where not f.is_cat order by f.sort, f.id`) as Forum[];
 }
 
 export async function listTopics(o: { forumId?: string; type?: string; tag?: string; sort?: Sort; unanswered?: boolean; page?: number; excludeId?: string; limit?: number }) {
@@ -52,7 +52,7 @@ export async function listTopics(o: { forumId?: string; type?: string; tag?: str
       select t.id, t.slug, t.title, f.slug forum_slug, f.title forum_title, t.created_at, t.last_post_at, t.views, t.sticky, t.solved, t.closed, t.tags,
         u.name author, (select count(*)::int from forum_posts p where p.topic_id = t.id and not p.is_first and p.status = 'publish' and not p.private) replies,
         (select left(regexp_replace(p.body, '<[^>]+>', ' ', 'g'), 400) from forum_posts p where p.topic_id = t.id and p.is_first limit 1) excerpt
-      from forum_topics t join forums f on f.id = t.forum_id left join "user" u on u.id = t.user_id
+      from forum_topics t join public_forums f on f.id = t.forum_id left join "user" u on u.id = t.user_id
       where t.status = 'publish' and not t.private
         and (${o.forumId ?? null}::bigint is null or t.forum_id = ${o.forumId ?? null}::bigint)
         and (${o.type ?? null}::text is null or ${o.type ?? null}::text = any(t.tags))
@@ -71,7 +71,7 @@ export async function listTopics(o: { forumId?: string; type?: string; tag?: str
 }
 
 export async function getForum(id: string) {
-  const r = (await sql`select id::text, slug, title, description, icon, color from forums where id = ${id} and not is_cat`) as Omit<Forum, "topics" | "posts">[];
+  const r = (await sql`select id::text, slug, title, description, icon, color from public_forums where id = ${id} and not is_cat`) as Omit<Forum, "topics" | "posts">[];
   return r[0] ?? null;
 }
 
@@ -81,7 +81,7 @@ export async function getTopic(id: string) {
   const r = (await sql`
     select t.id::text, t.slug, t.title, t.created_at, t.modified_at, t.views, t.solved, t.closed, t.tags, t.user_id,
       f.id::text forum_id, f.slug forum_slug, f.title forum_title, u.name author
-    from forum_topics t join forums f on f.id = t.forum_id left join "user" u on u.id = t.user_id
+    from forum_topics t join public_forums f on f.id = t.forum_id left join "user" u on u.id = t.user_id
     where t.id = ${id} and t.status = 'publish' and not t.private`) as {
       id: string; slug: string; title: string; created_at: string; modified_at: string; views: number; solved: boolean; closed: boolean; tags: string[];
       user_id: string | null; forum_id: string; forum_slug: string; forum_title: string; author: string | null }[];

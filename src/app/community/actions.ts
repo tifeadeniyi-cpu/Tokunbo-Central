@@ -35,7 +35,7 @@ export async function reply(_prev: Result, form: FormData): Promise<Result> {
   if (!/^\d{1,12}$/.test(topicId)) return { error: "Something went wrong." };
   if (body.length < 2) return { error: "Write a reply first." };
   if (await tooFast(m.id)) return { error: "You're posting very quickly. Please wait a few minutes." };
-  const [t] = (await sql`select t.closed, f.slug forum_slug from forum_topics t join forums f on f.id = t.forum_id
+  const [t] = (await sql`select t.closed, f.slug forum_slug from forum_topics t join public_forums f on f.id = t.forum_id
     where t.id = ${topicId} and t.status = 'publish' and not t.private`) as { closed: boolean; forum_slug: string }[];
   if (!t) return { error: "This conversation is no longer available." };
   if (t.closed && !m.staff) return { error: "This conversation is closed to new replies." };
@@ -57,7 +57,7 @@ export async function createTopic(_prev: Result, form: FormData): Promise<Result
   if (body.length < 10) return { error: "Add a few more details to your post." };
   if (!(TYPE_TAGS as readonly string[]).includes(type) || (["announcement"].includes(type) && !m.staff)) return { error: "Choose a post type." };
   if (await tooFast(m.id)) return { error: "You're posting very quickly. Please wait a few minutes." };
-  const [f] = (await sql`select id::text from forums where slug = ${forumSlug} and not is_cat`) as { id: string }[];
+  const [f] = (await sql`select id::text from public_forums where slug = ${forumSlug} and not is_cat`) as { id: string }[];
   if (!f) return { error: "Choose a category." };
   const base = slugify(title);
   const taken = (await sql`select slug from forum_topics where forum_id = ${f.id} and (slug = ${base} or slug like ${base + "-%"})`) as { slug: string }[];

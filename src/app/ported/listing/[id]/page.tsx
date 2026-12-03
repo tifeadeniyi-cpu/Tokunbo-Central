@@ -4,6 +4,8 @@ import { getListing, blocksToHtml, gateContacts } from "@/lib/content";
 import { sql } from "@/lib/db";
 import { ListingContact } from "@/components/ListingContact";
 import { ListingEngage } from "@/components/ListingEngage";
+import { ListingDetails } from "@/components/ListingDetails";
+import { SuggestCorrection } from "@/components/SuggestCorrection";
 import { breadcrumbLd, ld, listingSeo } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -29,7 +31,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ListingPage({ params }: { params: Promise<{ id: string }> }) {
   const l = await getListing((await params).id);
   if (!l) notFound();
-  const raw = ((await sql`select content_raw from listings where wp_id = ${l.wp_id}`) as { content_raw: string }[])[0]?.content_raw ?? "";
+  const [extra] = (await sql`select l.content_raw, a.details from listings l left join listing_admin a on a.wp_id = l.wp_id where l.wp_id = ${l.wp_id}`) as { content_raw: string; details: Record<string, string> | null }[];
+  const raw = extra?.content_raw ?? "";
   const dir = DIR[l.directory];
   const where = [l.city, l.state, l.country].filter(Boolean).join(", ");
   const map = l.lat != null && l.lon != null ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lon}` : null;
@@ -53,8 +56,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         {map && <a href={map} target="_blank" rel="noopener">Map</a>}
       </div>
       <div className="content" dangerouslySetInnerHTML={{ __html: gateContacts(blocksToHtml(raw)) }} />
+      <ListingDetails dir={l.directory as "business" | "church" | "mosque"} details={extra?.details ?? null} />
       <ListingContact id={l.wp_id} path={l.path} />
       <ListingEngage id={l.wp_id} path={l.path} name={l.name} />
+      <SuggestCorrection id={l.wp_id} />
     </article>
   );
 }

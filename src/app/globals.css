@@ -217,3 +217,11 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 .new-topic fieldset label { display: inline-flex; font-weight: 400; margin-right: 12px; }
 .form-error { color: #a4262c; }
 @media (max-width: 860px) { .topic-layout { grid-template-columns: 1fr; } }
+.listing-details { display: grid; gap: 6px; margin: 16px 0; }
+.listing-details > div { display: grid; grid-template-columns: 180px 1fr; gap: 10px; }
+.listing-details dt { color: var(--muted); font-weight: 600; }
+.listing-details dd { margin: 0; }
+.suggest { margin: 24px 0; }
+.suggest summary { cursor: pointer; color: var(--wine); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 600px) { .listing-details > div { grid-template-columns: 1fr; gap: 0; } }

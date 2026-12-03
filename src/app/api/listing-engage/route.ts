@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const b = parsed.data;
-  const exists = (await sql`select 1 from listings where wp_id = ${b.id} and status = 'publish'`) as unknown[];
+  const exists = (await sql`select 1 from public_listings where wp_id = ${b.id}`) as unknown[];
   if (!exists.length) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const uid = session.user.id;
   if (b.action === "vote") {

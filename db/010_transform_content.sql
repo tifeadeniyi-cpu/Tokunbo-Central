@@ -49,13 +49,37 @@ select wp_id,
   (data->>'date_gmt')::timestamp at time zone 'UTC', (data->>'modified_gmt')::timestamp at time zone 'UTC',
   coalesce(data->'meta','{}'::jsonb)
 from staging.wp_raw where kind='page' and data->>'parent' in ('21','990','2054') and wp_id not in (990, 2054)
-on conflict (wp_id) do update set directory=excluded.directory, slug=excluded.slug, path=excluded.path, status=excluded.status,
-  name=excluded.name, category=excluded.category, country=excluded.country, state=excluded.state, city=excluded.city,
-  lat=excluded.lat, lon=excluded.lon, phone=excluded.phone, blurb=excluded.blurb, keywords=excluded.keywords,
-  service_areas=excluded.service_areas, licenses=excluded.licenses, tier=excluded.tier, owner_wp_user=excluded.owner_wp_user,
-  recommendations=excluded.recommendations, verified_at=excluded.verified_at, featured_until=excluded.featured_until,
-  content_html=excluded.content_html, content_raw=excluded.content_raw, featured_media_wp=excluded.featured_media_wp,
-  published_at=excluded.published_at, modified_at=excluded.modified_at, meta=excluded.meta;
+-- Fields staff edited in the admin portal (listing_admin.curated, e.g. name, phone, coordinates) keep their new-site value.
+-- Listings merged away or created by the portal's own import are left alone. Needs db/080 (tc_curated) first.
+on conflict (wp_id) do update set
+  directory = case when tc_curated(listings.wp_id, 'directory') then listings.directory else excluded.directory end,
+  slug = case when tc_curated(listings.wp_id, 'slug') then listings.slug else excluded.slug end,
+  path = case when tc_curated(listings.wp_id, 'path') then listings.path else excluded.path end,
+  status = case when tc_curated(listings.wp_id, 'status') then listings.status else excluded.status end,
+  name = case when tc_curated(listings.wp_id, 'name') then listings.name else excluded.name end,
+  category = case when tc_curated(listings.wp_id, 'category') then listings.category else excluded.category end,
+  country = case when tc_curated(listings.wp_id, 'country') then listings.country else excluded.country end,
+  state = case when tc_curated(listings.wp_id, 'state') then listings.state else excluded.state end,
+  city = case when tc_curated(listings.wp_id, 'city') then listings.city else excluded.city end,
+  lat = case when tc_curated(listings.wp_id, 'coordinates') then listings.lat else excluded.lat end,
+  lon = case when tc_curated(listings.wp_id, 'coordinates') then listings.lon else excluded.lon end,
+  phone = case when tc_curated(listings.wp_id, 'phone') then listings.phone else excluded.phone end,
+  blurb = case when tc_curated(listings.wp_id, 'blurb') then listings.blurb else excluded.blurb end,
+  keywords = case when tc_curated(listings.wp_id, 'keywords') then listings.keywords else excluded.keywords end,
+  service_areas = case when tc_curated(listings.wp_id, 'service_areas') then listings.service_areas else excluded.service_areas end,
+  licenses = case when tc_curated(listings.wp_id, 'licenses') then listings.licenses else excluded.licenses end,
+  tier = case when tc_curated(listings.wp_id, 'tier') then listings.tier else excluded.tier end,
+  owner_wp_user = case when tc_curated(listings.wp_id, 'owner_wp_user') then listings.owner_wp_user else excluded.owner_wp_user end,
+  recommendations = case when tc_curated(listings.wp_id, 'recommendations') then listings.recommendations else excluded.recommendations end,
+  verified_at = case when tc_curated(listings.wp_id, 'verified_at') then listings.verified_at else excluded.verified_at end,
+  featured_until = case when tc_curated(listings.wp_id, 'featured_until') then listings.featured_until else excluded.featured_until end,
+  content_html = case when tc_curated(listings.wp_id, 'content_html') then listings.content_html else excluded.content_html end,
+  content_raw = case when tc_curated(listings.wp_id, 'content_raw') then listings.content_raw else excluded.content_raw end,
+  featured_media_wp = case when tc_curated(listings.wp_id, 'featured_media_wp') then listings.featured_media_wp else excluded.featured_media_wp end,
+  published_at = case when tc_curated(listings.wp_id, 'published_at') then listings.published_at else excluded.published_at end,
+  modified_at = case when tc_curated(listings.wp_id, 'modified_at') then listings.modified_at else excluded.modified_at end,
+  meta = case when tc_curated(listings.wp_id, 'meta') then listings.meta else excluded.meta end
+where not exists (select 1 from listing_admin a where a.wp_id = listings.wp_id and (a.merged_into is not null or a.source = 'import'));
 
 -- All other pages.
 insert into pages (wp_id, parent_wp_id, slug, path, status, title, content_html, content_raw, template, menu_order, featured_media_wp, published_at, modified_at, meta)
