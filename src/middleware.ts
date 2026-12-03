@@ -16,7 +16,7 @@ async function portedMap() {
     union all
     select path, 'listing', wp_id::text from public_listings
     union all
-    select path, 'event', wp_id::text from events where status = 'publish'
+    select path, 'event', wp_id::text from public_events
     union all
     select path, 'page', wp_id::text from pages where status = 'publish' and wp_id::text = any(${CUSTOM_PAGE_IDS})
     union all

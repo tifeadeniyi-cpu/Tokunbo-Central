@@ -16,20 +16,22 @@ export type Artist = {
  */
 export async function musicArtists(): Promise<Artist[]> {
   await sql`create table if not exists music_artists (name text primary key, sort int not null, data jsonb not null, added_at timestamptz not null default now())`;
-  let rows = (await sql`select data from music_artists order by sort, name`) as { data: Artist }[];
-  if (!rows.length) {
-    const [snip] = (await sql`select data->>'code' code from staging.wp_raw where kind = 'snippet' and wp_id = 15`) as { code: string }[];
-    if (!snip) return [];
-    const base = parsePhpArray(extractPhpArray(snip.code, "base") ?? "array()") as Artist[];
-    const so = parsePhpArray(extractPhpArray(snip.code, "so") ?? "array()") as Record<string, Record<string, string>> | unknown[];
-    const social = Array.isArray(so) ? {} : so;
-    const list = base.map((a) => (social[a.n] && !a.so ? { ...a, so: social[a.n] } : a));
-    await sql`insert into music_artists (name, sort, data)
-      select x->>'n', ord::int, x from jsonb_array_elements(${JSON.stringify(list)}::jsonb) with ordinality as t(x, ord)
-      on conflict (name) do nothing`;
-    rows = list.map((data) => ({ data }));
+  const [has] = (await sql`select 1 from music_artists limit 1`) as unknown[];
+  if (has) {
+    // Artists whose admin profile isn't published are hidden (view from db/090).
+    const rows = (await sql`select data from public_music_artists order by sort, name`) as { data: Artist }[];
+    return rows.map((r) => r.data);
   }
-  return rows.map((r) => r.data);
+  const [snip] = (await sql`select data->>'code' code from staging.wp_raw where kind = 'snippet' and wp_id = 15`) as { code: string }[];
+  if (!snip) return [];
+  const base = parsePhpArray(extractPhpArray(snip.code, "base") ?? "array()") as Artist[];
+  const so = parsePhpArray(extractPhpArray(snip.code, "so") ?? "array()") as Record<string, Record<string, string>> | unknown[];
+  const social = Array.isArray(so) ? {} : so;
+  const list = base.map((a) => (social[a.n] && !a.so ? { ...a, so: social[a.n] } : a));
+  await sql`insert into music_artists (name, sort, data)
+    select x->>'n', ord::int, x from jsonb_array_elements(${JSON.stringify(list)}::jsonb) with ordinality as t(x, ord)
+    on conflict (name) do nothing`;
+  return list;
 }
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
