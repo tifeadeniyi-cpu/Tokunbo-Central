@@ -1,4 +1,5 @@
 import { publishDue } from "@/lib/admin/content";
+import { recordJobRun } from "@/lib/admin/config";
 
 export const dynamic = "force-dynamic";
 
@@ -6,6 +7,12 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
-  const published = await publishDue();
-  return Response.json({ ok: true, published });
+  try {
+    const published = await publishDue();
+    await recordJobRun("publish", true, `Published ${Array.isArray(published) ? published.length : Number(published) || 0} scheduled article(s)`);
+    return Response.json({ ok: true, published });
+  } catch (e) {
+    await recordJobRun("publish", false, e instanceof Error ? e.name : "error");
+    throw e;
+  }
 }

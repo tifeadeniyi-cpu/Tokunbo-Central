@@ -2,6 +2,7 @@ import { sql } from "@/lib/db";
 import { audit } from "@/lib/admin/audit";
 import { ref } from "@/lib/admin/icount";
 import { processWithdrawal } from "@/lib/admin/icount-jobs";
+import { recordJobRun } from "@/lib/admin/config";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+  try { return await run(); } catch (e) { await recordJobRun("icount", false, e instanceof Error ? e.name : "error"); throw e; }
+}
+
+async function run() {
   const wds = (await sql`select id from icount.withdrawal_requests where verification = 'verified' and processing in ('queued','retry') order by received_at limit 10`) as { id: number }[];
   let processed = 0;
   for (const w of wds) if ((await processWithdrawal(w.id)).ok) processed++;
@@ -29,5 +34,6 @@ export async function GET(req: Request) {
     }
     await audit(null, { action: r!.r === "published" ? "icount.snapshot.publish" : "icount.snapshot.schedule_failed", type: "icount_snapshot", id: ref.snap(s.id), reason: r!.r === "published" ? "Scheduled publication" : `Scheduler refused: ${r!.r}` });
   }
+  await recordJobRun("icount", processed === wds.length && refused.length === 0, `Withdrawals ${processed}/${wds.length}; published ${published.length}; refused ${refused.length}`);
   return Response.json({ ok: true, withdrawals: { attempted: wds.length, processed }, published, refused });
 }

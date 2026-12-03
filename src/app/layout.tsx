@@ -1,17 +1,26 @@
 import "./globals.css";
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
+import { setting, IDENTITY_FALLBACK, type Identity } from "@/lib/admin/config";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DEFAULT_OG, ORG_LD, ld } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://tokunbocentral.com"),
-  title: { default: "Tokunbo Central", template: "%s – Tokunbo Central" },
-  description: "A global media, community, and resource platform for Africans in the diaspora.",
-  openGraph: { siteName: "Tokunbo Central", locale: "en_US", images: [DEFAULT_OG] },
-  twitter: { card: "summary_large_image" },
-  icons: { icon: "/wp-content/uploads/2026/12/tc-icon-2026-12-192.png", apple: "/wp-content/uploads/2026/12/tc-icon-2026-12-180.png" },
-};
+// Name, address and description come from Settings → General (platform_identity), cached for 5 minutes and refreshed
+// when the setting is saved. Falls back to the built-in values if the database is unreachable.
+const identity = unstable_cache(async () => setting<Identity>("platform_identity", IDENTITY_FALLBACK), ["platform-identity"], { revalidate: 300, tags: ["platform-settings"] });
+
+export async function generateMetadata(): Promise<Metadata> {
+  const id = await identity().catch(() => IDENTITY_FALLBACK);
+  return {
+    metadataBase: new URL(id.url || IDENTITY_FALLBACK.url),
+    title: { default: id.name, template: `%s – ${id.name}` },
+    description: id.description,
+    openGraph: { siteName: id.name, locale: "en_US", images: [DEFAULT_OG] },
+    twitter: { card: "summary_large_image" },
+    icons: { icon: "/wp-content/uploads/2026/12/tc-icon-2026-12-192.png", apple: "/wp-content/uploads/2026/12/tc-icon-2026-12-180.png" },
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

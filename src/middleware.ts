@@ -41,8 +41,27 @@ async function freshTopic(path: string): Promise<Target | undefined> {
   return r[0] ? { kind: "topic", id: r[0].id } : undefined;
 }
 
+// Public maintenance mode (Settings → General). Cached per instance for 30 seconds; the portal, sign-in and staff
+// invitations stay reachable so administrators keep access. Fails open if the database is unreachable.
+let maint: { at: number; on: boolean } | null = null;
+const MAINT_EXEMPT = /^\/(manage|sign-in|staff-invite|maintenance)\//;
+async function maintenanceOn() {
+  if (maint && Date.now() - maint.at < 30_000) return maint.on;
+  try {
+    const sql = neon(process.env.DATABASE_URL!);
+    const r = (await sql`select (value ->> 'on')::boolean on from admin_settings where key = 'maintenance'`) as { on: boolean | null }[];
+    maint = { at: Date.now(), on: r[0]?.on === true };
+  } catch { maint = { at: Date.now(), on: false }; }
+  return maint.on;
+}
+
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname.endsWith("/") ? req.nextUrl.pathname : req.nextUrl.pathname + "/";
+  if (!MAINT_EXEMPT.test(path) && (await maintenanceOn())) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/maintenance/";
+    return NextResponse.rewrite(url, { status: 503, headers: { "retry-after": "600", "cache-control": "no-store" } });
+  }
   try {
     const hit = (await portedMap()).get(path) ?? (await freshTopic(path));
     if (hit?.kind === "redirect") {
