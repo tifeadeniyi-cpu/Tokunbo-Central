@@ -33,6 +33,20 @@ export function Enhance() {
       setTimeout(() => f.querySelectorAll<HTMLButtonElement>("button").forEach((b) => { b.disabled = true; }), 0);
       document.documentElement.classList.add("adm-busy");
     };
+    // React copies the clicked button's name/value into the form data through a temporary input linked by form.id. In a
+    // form that has a field named "id", form.id is that field rather than a string, the copy is dropped, and the action
+    // never learns which button was pressed (Approve, Reject...). Add the value ourselves in that case.
+    const onSubmitCapture = (e: SubmitEvent) => {
+      const f = e.target as HTMLFormElement;
+      const btn = e.submitter as HTMLButtonElement | HTMLInputElement | null;
+      if (!btn?.name || typeof f.id === "string") return;
+      const keep = document.createElement("input");
+      keep.type = "hidden";
+      keep.name = btn.name;
+      keep.value = btn.value;
+      f.appendChild(keep);
+      setTimeout(() => keep.remove(), 0);
+    };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if ([...dirty].some((f) => document.body.contains(f))) { e.preventDefault(); e.returnValue = ""; }
     };
@@ -55,12 +69,14 @@ export function Enhance() {
     });
     document.documentElement.classList.remove("adm-busy");
     document.addEventListener("input", onInput);
+    document.addEventListener("submit", onSubmitCapture as EventListener, true);
     document.addEventListener("submit", onSubmit as EventListener);
     document.addEventListener("click", onClick, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       document.removeEventListener("input", onInput);
+      document.removeEventListener("submit", onSubmitCapture as EventListener, true);
       document.removeEventListener("submit", onSubmit as EventListener);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keydown", onKey);
