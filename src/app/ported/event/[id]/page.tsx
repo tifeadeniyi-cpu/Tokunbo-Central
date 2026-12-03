@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { blocksToHtml, coverPath, eventWhen, getEvent, stripTags } from "@/lib/content";
+import { blocksToHtml, coverPath, eventLifecycleLabel, eventWhen, getEvent, stripTags } from "@/lib/content";
 
 export const revalidate = 300;
 
@@ -28,10 +28,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     ? `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}`
     : address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : "";
   const img = coverPath(s(e, "image_url") || null);
+  const label = eventLifecycleLabel(e.lifecycle);
+  const status = e.lifecycle === "cancelled" ? "EventCancelled" : e.lifecycle === "postponed" ? "EventPostponed" : e.lifecycle === "rescheduled" ? "EventRescheduled" : "EventScheduled";
   const ld = {
     "@context": "https://schema.org", "@type": "Event", name: stripTags(s(e, "title")),
     startDate: s(e, "starts_at"), endDate: s(e, "ends_at") || undefined,
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: `https://schema.org/${status}`,
     image: s(e, "image_url") || undefined, url: `https://tokunbocentral.com${s(e, "path")}`,
     location: e.venue ? { "@type": "Place", name: stripTags(s(e, "venue")), address } : undefined,
     description: stripTags(s(e, "excerpt_html")).slice(0, 300) || undefined,
@@ -42,6 +44,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       <p className="crumbs"><a href="/">Home</a> / <a href="/events/">Events</a></p>
       {e.category && <p className="eyebrow" dangerouslySetInnerHTML={{ __html: s(e, "category") }} />}
       <h1 dangerouslySetInnerHTML={{ __html: s(e, "title") }} />
+      {label && <p className={`event-status event-status-${s(e, "lifecycle")}`}><strong>{label}.</strong> {s(e, "status_reason")}</p>}
       <div className="listing-facts">
         <span className="chip">{when}</span>
         {e.venue && <span dangerouslySetInnerHTML={{ __html: s(e, "venue") }} />}

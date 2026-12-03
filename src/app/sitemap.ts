@@ -10,7 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     select path, modified_at from pages where status = 'publish' and path not like '/?%'
     union all select path, modified_at from posts where status = 'publish'
     union all select path, modified_at from public_listings
-    union all select path, modified_at from events where status = 'publish' and coalesce(ends_at, starts_at) >= now() - interval '1 day'
+    union all select path, modified_at from public_events where coalesce(ends_at, starts_at) >= now() - interval '1 day'
     union all select '/category/' || t.slug || '/', null from terms t
       where t.taxonomy = 'category' and exists (select 1 from post_terms pt where pt.taxonomy = 'category' and pt.term_wp_id = t.wp_id)
     union all select '/community/' || slug || '/', null from public_forums where not is_cat

@@ -225,3 +225,9 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 .suggest summary { cursor: pointer; color: var(--wine); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 @media (max-width: 600px) { .listing-details > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Event lifecycle labels (event_admin.lifecycle, db/090) */
+.event-status { padding: .6rem .9rem; border-radius: 8px; background: #fff4e5; border: 1px solid #f0c27a; margin: .5rem 0 1rem; }
+.event-status-cancelled { background: #fdecec; border-color: #e8a3a3; }
+.event-status-tag { display: inline-block; margin-right: .5rem; padding: 0 .4rem; border-radius: 4px; background: #b45309; color: #fff; font-size: .75em; letter-spacing: .02em; }
+.event-status-tag.event-status-cancelled { background: #b91c1c; }

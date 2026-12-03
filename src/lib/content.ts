@@ -156,17 +156,21 @@ export async function postCategories() {
 export type EventRow = {
   wp_id: string; path: string; title: string; excerpt_html: string; starts_at: string; ends_at: string | null; all_day: boolean;
   timezone: string; cost: string; image_url: string; venue: string | null; city: string | null; country: string | null;
+  lifecycle: string;
 };
+
+/** "Cancelled" or "Postponed" when staff marked the event so, else null. */
+export const eventLifecycleLabel = (l: unknown) => (l === "cancelled" ? "Cancelled" : l === "postponed" ? "Postponed" : l === "rescheduled" ? "Rescheduled" : null);
 
 export async function searchEvents(f: { q: string; city: string; category: string; page: number; size?: number }) {
   const size = f.size ?? 24;
   const like = `%${f.q}%`;
   const offset = (Math.max(1, f.page) - 1) * size;
   const rows = (await sql`
-    select e.wp_id::text, e.path, e.title, e.excerpt_html, e.starts_at, e.ends_at, e.all_day, e.timezone, e.cost, e.image_url,
+    select e.wp_id::text, e.path, e.title, e.excerpt_html, e.starts_at, e.ends_at, e.all_day, e.timezone, e.cost, e.image_url, e.lifecycle,
       v.name as venue, v.city, v.country, count(*) over()::int as total
-    from events e left join venues v on v.wp_id = e.venue_wp_id
-    where e.status = 'publish' and coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
+    from public_events e left join venues v on v.wp_id = e.venue_wp_id
+    where coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
       and (${f.q} = '' or e.title ilike ${like} or v.name ilike ${like} or v.city ilike ${like})
       and (${f.city} = '' or v.city = ${f.city})
       and (${f.category} = '' or exists (select 1 from terms t where t.taxonomy = 'tribe_events_cat' and t.slug = ${f.category} and t.wp_id = any(e.category_wp_ids)))
@@ -178,10 +182,10 @@ export async function searchEvents(f: { q: string; city: string; category: strin
 export async function eventFacets() {
   const r = (await sql`
     select
-      (select coalesce(json_agg(c order by c), '[]') from (select distinct v.city c from events e join venues v on v.wp_id = e.venue_wp_id
-         where e.status = 'publish' and e.starts_at >= now() - interval '1 day' and v.city <> '') x) as cities,
+      (select coalesce(json_agg(c order by c), '[]') from (select distinct v.city c from public_events e join venues v on v.wp_id = e.venue_wp_id
+         where e.starts_at >= now() - interval '1 day' and v.city <> '') x) as cities,
       (select coalesce(json_agg(json_build_object('name', t.name, 'slug', t.slug) order by t.name), '[]') from terms t
-         where t.taxonomy = 'tribe_events_cat' and exists (select 1 from events e where e.status = 'publish' and t.wp_id = any(e.category_wp_ids))) as categories`) as
+         where t.taxonomy = 'tribe_events_cat' and exists (select 1 from public_events e where t.wp_id = any(e.category_wp_ids))) as categories`) as
     { cities: string[]; categories: { name: string; slug: string }[] }[];
   return r[0]!;
 }
@@ -189,11 +193,11 @@ export async function eventFacets() {
 export async function getEvent(id: string) {
   const r = (await sql`
     select e.wp_id::text, e.path, e.title, e.description_html, e.excerpt_html, e.starts_at, e.ends_at, e.start_local, e.end_local,
-      e.all_day, e.timezone, e.cost, e.website, e.image_url,
+      e.all_day, e.timezone, e.cost, e.website, e.image_url, e.lifecycle, e.status_reason,
       v.name as venue, v.address, v.city, v.state, v.zip, v.country, v.lat, v.lon,
       (select t.name from terms t where t.taxonomy = 'tribe_events_cat' and t.wp_id = any(e.category_wp_ids) order by t.name limit 1) as category
-    from events e left join venues v on v.wp_id = e.venue_wp_id
-    where e.wp_id = ${id} and e.status = 'publish'`) as Record<string, string | number | boolean | null>[];
+    from public_events e left join venues v on v.wp_id = e.venue_wp_id
+    where e.wp_id = ${id}`) as Record<string, string | number | boolean | null>[];
   return r[0] ?? null;
 }
 

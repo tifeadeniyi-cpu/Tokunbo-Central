@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { coverPath, eventFacets, eventWhen, searchEvents, stripTags } from "@/lib/content";
+import { coverPath, eventFacets, eventLifecycleLabel, eventWhen, searchEvents, stripTags } from "@/lib/content";
 import { Pager } from "@/components/Cards";
 
 export const metadata: Metadata = {
@@ -41,11 +41,12 @@ export default async function Events({ searchParams }: { searchParams: Promise<P
           {rows.map((e) => {
             const cover = coverPath(e.image_url || null);
             const where = [e.venue, e.city].filter(Boolean).join(" · ");
+            const label = eventLifecycleLabel(e.lifecycle);
             return (
               <a key={e.path} className="card" href={e.path}>
                 <div className="photo" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
                 <div className="ct">
-                  <p className="eyebrow">{eventWhen(e.starts_at, e.ends_at, e.timezone, e.all_day)}</p>
+                  <p className="eyebrow">{label && <span className={`event-status-tag event-status-${e.lifecycle}`}>{label}</span>}{eventWhen(e.starts_at, e.ends_at, e.timezone, e.all_day)}</p>
                   <h3 dangerouslySetInnerHTML={{ __html: e.title }} />
                   {where && <p dangerouslySetInnerHTML={{ __html: where }} />}
                   {!where && e.excerpt_html && <p>{stripTags(e.excerpt_html).slice(0, 120)}</p>}
