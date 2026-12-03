@@ -258,3 +258,13 @@ html.adm-busy .adm-top::after { content: ""; position: absolute; left: 0; bottom
 .chk { width: 20px; height: 20px; border: 1.5px solid var(--a-primary); border-radius: 5px; background: #fff; color: #fff; display: inline-grid; place-items: center; cursor: pointer; padding: 0; flex: none; font-weight: 800; font-size: .8rem; margin-top: 1px; }
 .chk[aria-pressed="true"] { background: var(--a-primary); }
 .chk:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Directory */
+.t-ok { color: var(--a-primary); font-weight: 600; }
+.linkish { background: none; border: 0; padding: 0 0 0 4px; color: inherit; cursor: pointer; font: inherit; line-height: 1; }
+.linkish:hover { color: var(--a-wine); }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0 12px; counter-reset: step; }
+.steps li { counter-increment: step; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--a-sage); color: var(--a-muted, #6b6b6b); }
+.steps li::before { content: counter(step) ". "; }
+.steps li.done { color: var(--a-primary); font-weight: 600; }
+.steps li[aria-current="step"] { background: var(--a-primary); color: #fff; font-weight: 700; }

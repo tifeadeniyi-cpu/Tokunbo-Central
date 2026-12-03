@@ -6,6 +6,7 @@ import { audit, addNote } from "@/lib/admin/audit";
 import { QUEUE_TYPES, isQueueType, type QueueType } from "@/lib/admin/queue";
 import { checksFor, missingRequired } from "@/lib/admin/checks";
 import { queueMessage, outboxSummary } from "@/lib/admin/outbox";
+import { approveClaimAtomic, freshness } from "@/lib/admin/directory";
 import { done, text, updateWork, ID } from "@/lib/admin/work";
 
 const FALLBACK = "/manage/inbox/";
@@ -70,15 +71,11 @@ export async function decide(form: FormData) {
     before = { status: c.status };
     const status = { approve: "approved", changes: "needs_evidence", reject: "rejected", reopen: "pending" }[decision]!;
     if (status === "approved" && c.listing_wp_id) {
-      // Recheck ownership at approval time. An existing different owner is never replaced silently.
+      // Ownership is rechecked inside one statement at approval time; a different existing owner is never replaced.
       const [l] = (await sql`select owner_wp_user, verified_at from listings where wp_id = ${c.listing_wp_id}`) as { owner_wp_user: number | null; verified_at: string }[];
-      if (l?.owner_wp_user && l.owner_wp_user !== c.wp_user) done(form, FALLBACK, "This listing already has a different owner. Use Directory → Ownership to run a transfer instead of approving.", "err");
-      const competing = (await sql`select id from listing_claims where listing_wp_id = ${c.listing_wp_id} and id <> ${id} and status = 'approved'`) as unknown[];
-      if (competing.length) done(form, FALLBACK, "Another claim on this listing is already approved. Resolve that first.", "err");
-      const r = (await sql`update listing_claims set status = 'approved', decision_reason = ${reason}, decided_at = now() where id = ${id} and status <> 'approved' returning id`) as unknown[];
-      if (!r.length) done(form, FALLBACK, "Someone else already decided this claim.", "err");
-      await sql`update listings set owner_wp_user = coalesce(${c.wp_user}, owner_wp_user), verified_at = to_char(now(), 'YYYY-MM-DD') where wp_id = ${c.listing_wp_id}`;
-      await audit(staff, { action: "listing.verify", type: "listing", id: c.listing_wp_id, reason: `Claim ${id} approved`, before: l, after: { owner_wp_user: c.wp_user, verified: true } });
+      const res = await approveClaimAtomic(id, reason, (await freshness()).reverify_months, staff.id);
+      if (!res.ok) done(form, FALLBACK, res.why, "err");
+      await audit(staff, { action: "listing.owner_set", type: "listing", id: c.listing_wp_id, reason: `Claim ${id} approved`, before: l, after: { owner_wp_user: res.owner, verification: "ownership verified" } });
     } else {
       await sql`update listing_claims set status = ${status}, decision_reason = ${reason}, decided_at = ${status === "rejected" ? new Date().toISOString() : null} where id = ${id}`;
     }
