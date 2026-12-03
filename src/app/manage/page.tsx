@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
 import { requireCap, can } from "@/lib/admin/permissions";
-import { queueCounts, queueList, QUEUE_TYPES, type QueueType } from "@/lib/admin/queue";
+import { queueCounts, queueList, QUEUE_TYPES, STATE_LABEL, type QueueType } from "@/lib/admin/queue";
 import { money, ago, dueLabel, when, day } from "@/lib/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Flash } from "@/lib/admin/work";
@@ -174,8 +174,8 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
                         <td><span style={{ display: "flex", gap: 10 }}><span className="avatar sm" aria-hidden><Icon name={TYPE_ICON[r.type] ?? "inbox"} size={14} /></span>
                           <span><a className="ttl" href={`/manage/inbox/?open=${r.type}:${r.id}`}>{r.title}</a><span className="sub">{QUEUE_TYPES[r.type].label} · {ago(r.received_at)}</span></span></span></td>
                         <td>{QUEUE_TYPES[r.type].team}</td>
-                        <td className={d.tone === "bad" ? "t-bad" : d.tone === "warn" ? "t-warn" : "muted"}>{d.text}</td>
-                        <td><span className={`pill ${r.escalated ? "bad" : r.state === "pending" || r.state === "open" || r.state === "draft" ? "warn" : ""}`}>{r.escalated ? "Escalated" : r.state.replace(/_/g, " ")}</span></td>
+                        <td className={`nowrap ${d.tone === "bad" ? "t-bad" : d.tone === "warn" ? "t-warn" : "muted"}`}>{d.text}</td>
+                        <td><span className={`pill ${r.escalated ? "bad" : r.state === "pending" || r.state === "open" || r.state === "draft" ? "warn" : ""}`}>{r.escalated ? "Escalated" : STATE_LABEL[r.state] ?? r.state.replace(/_/g, " ")}</span></td>
                         <td><a href={`/manage/inbox/?open=${r.type}:${r.id}`}>Review →</a></td>
                       </tr>
                     );

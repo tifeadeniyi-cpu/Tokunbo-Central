@@ -4,7 +4,7 @@ import { requireCap, can, staffUsers, type Staff } from "@/lib/admin/permissions
 import { articleRows, feedRows, publishDue, KIND_LABEL, KIND_ICON, WF_LABEL, WF_TONE, WORKFLOWS, NEW_POST_MIN, readingTime, type Row, type Kind, type Workflow } from "@/lib/admin/content";
 import { publishChecks, missingRequired } from "@/lib/admin/checks";
 import { ZONES, utcToZonedInput, zonedLabel, zonedDay } from "@/lib/admin/tz";
-import { ago, when, day, plain } from "@/lib/admin/format";
+import { ago, when, day, plain, iso } from "@/lib/admin/format";
 import { Flash } from "@/lib/admin/work";
 import { link } from "@/lib/admin/url";
 import { Icon } from "@/components/admin/Icon";
@@ -291,7 +291,7 @@ async function Detail({ row, staff, sp, people, expanded }: { row: Row; staff: S
             <div className="field"><label htmlFor="xseod">SEO description</label><textarea id="xseod" name="seo_description" defaultValue={String(ed.seo_description ?? "")} maxLength={300} style={{ minHeight: 60 }} /></div>
             <div className="grid g2" style={{ gap: 10 }}>
               <div className="field"><label htmlFor="xtz">Time zone</label><select id="xtz" name="timezone" defaultValue={tz}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select></div>
-              <div className="field"><label htmlFor="xreview">Review or expiry date</label><input id="xreview" type="date" name="review_by" defaultValue={ed.review_by ? String(ed.review_by).slice(0, 10) : ""} /></div>
+              <div className="field"><label htmlFor="xreview">Review or expiry date</label><input id="xreview" type="date" name="review_by" defaultValue={ed.review_by ? iso(ed.review_by)!.slice(0, 10) : ""} /></div>
             </div>
             <button className="btn-a ghost">Save details</button>
             <p className="muted small">Slug changes for WordPress articles happen in WordPress. SEO and social fields are stored here and used once articles render from the new site&apos;s editor.</p>

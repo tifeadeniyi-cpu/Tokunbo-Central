@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
+import { iso } from "@/lib/admin/format";
 
 /**
  * Content & Media data. Articles come from the posts table (imported from WordPress, plus drafts written here
@@ -36,10 +37,10 @@ export async function articleRows(): Promise<Row[]> {
   return rows.map((r) => {
     const derived: Workflow = r.status === "publish" ? "published" : r.status === "future" ? "scheduled" : "draft";
     const workflow = r.workflow ?? derived;
-    const updated = [r.modified_at, r.e_updated].filter(Boolean).sort().pop() ?? r.published_at;
+    const updated = [iso(r.modified_at), iso(r.e_updated)].filter(Boolean).sort().pop() ?? iso(r.published_at);
     return { source: "post", ref: r.ref, kind: "article" as const, title: r.title, category: r.cats ?? "Uncategorised", external: Boolean(r.is_external), owner: r.owner, owner_id: r.owner_id,
       workflow, updated_at: updated ?? null, thumb: r.thumb, href: r.status === "publish" && !r.path.startsWith("/?") ? r.path : null,
-      scheduled_for: r.scheduled_for ?? (r.status === "future" ? r.published_at : null), timezone: r.timezone, published_at: r.published_at, editable: Number(r.ref) >= NEW_POST_MIN };
+      scheduled_for: iso(r.scheduled_for) ?? (r.status === "future" ? iso(r.published_at) : null), timezone: r.timezone, published_at: iso(r.published_at), editable: Number(r.ref) >= NEW_POST_MIN };
   });
 }
 
@@ -58,7 +59,7 @@ export async function feedData() {
   const videos = ((get("music")?.data.videos ?? []) as Record<string, unknown>[]).map((v) => ({
     key: `music|yt:${v.id}`, title: String(v.title ?? ""), link: `https://www.youtube.com/watch?v=${v.id}`, img: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, src: String(v.artist ?? "YouTube"), t: Number(v.t) || null, extra: { pinned: v.pin },
   })) as FeedItem[];
-  const refreshed = { news: get("diaspora-feed")?.updated_at ?? null, fashion: get("fashion")?.updated_at ?? null, music: get("music")?.updated_at ?? null };
+  const refreshed = { news: iso(get("diaspora-feed")?.updated_at), fashion: iso(get("fashion")?.updated_at), music: iso(get("music")?.updated_at) };
   return { news, music, videos, refreshed };
 }
 
@@ -74,7 +75,7 @@ export async function feedRows(): Promise<{ rows: Row[]; refreshed: Record<strin
     const ov = overrides.find((x) => x.feed_key === fk && x.item_key === ik);
     const workflow: Workflow = ov?.hidden ? "archived" : o?.workflow ?? "published";
     return { source: `feed:${fk}`, ref: ik, kind, title: ov?.title || i.title, category: i.src, external: kind !== "music", owner: o?.owner ?? "Feed", owner_id: o?.owner_id ?? null, workflow,
-      updated_at: o?.updated_at ?? (i.t ? new Date(i.t * 1000).toISOString() : refreshedAt), thumb: i.img, href: i.link, scheduled_for: null, timezone: "UTC", published_at: i.t ? new Date(i.t * 1000).toISOString() : null, editable: false };
+      updated_at: iso(o?.updated_at) ?? (i.t ? new Date(i.t * 1000).toISOString() : refreshedAt), thumb: i.img, href: i.link, scheduled_for: null, timezone: "UTC", published_at: i.t ? new Date(i.t * 1000).toISOString() : null, editable: false };
   };
   return {
     rows: [...news.map(toRow("news", refreshed.news)), ...music.map(toRow("music", refreshed.music)), ...videos.map(toRow("video", refreshed.music))],
