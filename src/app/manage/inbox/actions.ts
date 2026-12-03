@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { applySafetyDecision } from "@/lib/admin/jobs";
+import { applyEventDecision } from "@/lib/admin/events";
 import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
@@ -30,6 +31,7 @@ const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: 
   advert: { approve: { label: "Creative approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Order rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   dirsub: { approve: { label: "Submission approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Submission rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   job: { approve: { label: "Safety checks passed", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Job rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  event: { approve: { label: "Event approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Event rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
 
 /** Who a "message to submitter" goes to, from the record itself. */
@@ -44,6 +46,7 @@ async function submitterOf(type: QueueType, id: string): Promise<{ userId: strin
     dirsub: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
     listing: Promise.resolve([]),
     job: sql`select u.id user_id, u.email, u.name from job_safety_reviews s join jobs j on j.id = s.job_id join "user" u on u.id = j.employer_user_id where s.id = ${id}`,
+    event: sql`select u.id user_id, u.email, u.name from event_admin a join event_organizers o on o.id = a.organizer_id join "user" u on u.id = o.user_id where a.event_wp_id = ${id}`,
   };
   const rows = (await q[type]) as { user_id: string | null; email: string; name: string }[];
   return rows[0] ? { userId: rows[0].user_id, email: rows[0].email, name: rows[0].name } : null;
@@ -125,6 +128,13 @@ export async function decide(form: FormData) {
     before = r.before;
     after = r.after;
     revalidatePath("/manage/jobs/");
+  } else if (type === "event") {
+    const r = await applyEventDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/events/");
+    revalidatePath("/events/");
   } else if (type === "advert" || type === "dirsub") {
     // Review status only. Payment and fulfillment are separate fields and are not changed here.
     const status = { approve: "approved", changes: "changes_requested", reject: "rejected", reopen: "pending" }[decision]!;

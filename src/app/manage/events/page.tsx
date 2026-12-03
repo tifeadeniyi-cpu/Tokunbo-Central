@@ -1,53 +1,84 @@
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
-import { requireCap } from "@/lib/admin/permissions";
-import { day } from "@/lib/admin/format";
-import { link, pageNum } from "@/lib/admin/url";
+import { requireCap, can } from "@/lib/admin/permissions";
+import { Flash } from "@/lib/admin/work";
+import { link } from "@/lib/admin/url";
+import { money } from "@/lib/admin/format";
 import { Icon } from "@/components/admin/Icon";
+import { BASE } from "@/lib/admin/events";
+import { EventsList, EventPanel, EventForm } from "./events-list";
+import { Orders, OrderPanel, CheckIn, Refunds } from "./tickets";
+import { Organizers, OrganizerPanel } from "./organizers";
+import { Imports } from "./imports";
 
-export const metadata: Metadata = { title: "Events & Ticketing" };
-type SP = { tab?: string; q?: string; page?: string };
-const PER = 30;
+export const metadata: Metadata = { title: "Events & Tickets" };
+type SP = Record<string, string | undefined>;
+const TABS: [string, string][] = [["events", "Events"], ["organizers", "Organizers"], ["orders", "Ticket Orders"], ["checkin", "Attendees & Check-in"], ["refunds", "Refunds"], ["imports", "Imports"]];
 
 export default async function Events({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireCap("directory.manage", "/manage/events/");
+  const staff = await requireCap("events.view", BASE);
   const sp = await searchParams;
-  const tab = ["upcoming", "past", "organizers", "orders", "checkin", "refunds", "imports"].includes(sp.tab ?? "") ? sp.tab! : "upcoming";
-  const q = (sp.q ?? "").slice(0, 80);
-  const page = pageNum(sp.page);
-  const [c] = (await sql`select count(*) filter (where starts_at >= now())::int upcoming, count(*) filter (where starts_at < now() and coalesce(ends_at, starts_at) < now())::int past,
-    count(*) filter (where website <> '')::int external, count(*) filter (where timezone is null or timezone = '')::int no_tz from events where status = 'publish'`) as { upcoming: number; past: number; external: number; no_tz: number }[];
-  const rows = ["upcoming", "past"].includes(tab) ? ((await sql`select e.wp_id, e.title, e.path, e.starts_at, e.start_local, e.timezone, e.cost, e.website, v.name venue, v.city, v.country
-    from events e left join venues v on v.wp_id = e.venue_wp_id where e.status = 'publish' and ${tab === "upcoming"} = (e.starts_at >= now()) and (${q} = '' or e.title ilike ${"%" + q + "%"} or v.city ilike ${"%" + q + "%"})
-    order by e.starts_at ${tab === "upcoming" ? sql`asc` : sql`desc`} limit ${PER + 1} offset ${(page - 1) * PER}`) as { wp_id: number; title: string; path: string; starts_at: string; start_local: string | null; timezone: string | null; cost: string; website: string; venue: string | null; city: string | null; country: string | null }[]) : [];
+  const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "events";
+  const [k] = (await sql`select
+      (select count(*)::int from events e left join event_admin a on a.event_wp_id = e.wp_id
+        where coalesce(a.publication, case when e.status = 'publish' then 'published' end) = 'published' and coalesce(a.lifecycle, 'scheduled') <> 'cancelled' and e.starts_at >= now()) upcoming,
+      (select count(*)::int from events e left join event_admin a on a.event_wp_id = e.wp_id where e.starts_at >= now() and coalesce(a.ticketing_mode, case when e.website <> '' then 'external' else 'none' end) = 'external') upcoming_external,
+      (select count(*)::int from event_admin where publication = 'in_review') review,
+      (select count(*)::int from event_admin where publication = 'changes_requested') changes,
+      (select count(*)::int from tickets k join ticket_orders o on o.id = k.order_id where o.kind = 'paid' and o.state = 'confirmed' and k.status = 'valid' and o.confirmed_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') sold_month,
+      (select count(*)::int from tickets k join ticket_orders o on o.id = k.order_id where o.kind = 'rsvp' and o.state = 'confirmed' and k.status = 'valid' and o.confirmed_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') rsvps_month,
+      (select count(*)::int from tickets k join ticket_orders o on o.id = k.order_id where o.kind = 'complimentary' and k.status = 'valid' and o.confirmed_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') comps_month,
+      (select count(*)::int from event_refunds where status in ('requested','approved')) refunds_open,
+      (select count(*)::int from event_admin where listing_fee_state = 'refund_due') fee_refunds,
+      (select count(*)::int from event_organizers) organizers,
+      (select count(*)::int from ticket_orders) orders,
+      (select count(*)::int from event_import_batches where status in ('uploaded','validated','processing')) imports_open`) as Record<"upcoming" | "upcoming_external" | "review" | "changes" | "sold_month" | "rsvps_month" | "comps_month" | "refunds_open" | "fee_refunds" | "organizers" | "orders" | "imports_open", number>[];
+  const fees = (await sql`select currency, sum(platform_fee_minor)::bigint fee, sum(total_minor)::bigint gross from ticket_orders
+    where kind = 'paid' and state = 'confirmed' and payment_state in ('paid','partially_refunded') and confirmed_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' group by currency`) as { currency: string; fee: number; gross: number }[];
+  const open = sp.open && /^[0-9A-Za-z_-]{1,64}$/.test(sp.open) ? sp.open : null;
+  const formOpen = (sp.new === "event" || Boolean(sp.edit)) && can(staff, "events.edit");
+  const panel = formOpen || (open && ["events", "orders", "organizers"].includes(tab));
+  const expanded = sp.expand === "1" && panel;
+  const badge: Record<string, number> = { organizers: k!.organizers, orders: k!.orders, refunds: k!.refunds_open + k!.fee_refunds, imports: k!.imports_open };
+
   return (
     <>
-      <div className="adm-head"><div><h1>Events &amp; Ticketing</h1><p>Imported and submitted events. External ticket links are referrals, not Tokunbo ticket sales.</p></div></div>
-      <section className="grid g4">
-        <div className="panel kpi"><span className="ico"><Icon name="calendar" /></span><span><span className="lbl">Upcoming</span><span className="val">{c!.upcoming}</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="calendar" /></span><span><span className="lbl">Past, still published</span><span className="val">{c!.past}</span><span className="sub">Kept for search; hidden from the events page</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="external" /></span><span><span className="lbl">External ticket links</span><span className="val">{c!.external}</span></span></div>
-        <div className="panel kpi"><span className="ico"><Icon name="alert" /></span><span><span className="lbl">Missing time zone</span><span className="val">{c!.no_tz}</span></span></div>
+      <div className="adm-head">
+        <div><h1>Events &amp; Tickets</h1><p>Manage events, ticketing and community experiences.</p></div>
+        <div className="actions">
+          {can(staff, "events.import") && <a className="btn-a ghost" href={link(BASE, {}, { tab: "imports" })}><Icon name="upload" size={18} /> Import Events</a>}
+          {can(staff, "events.edit") && <a className="btn-a" href={link(BASE, { tab: sp.tab }, { new: "event" })}><Icon name="plus" size={18} /> Create Event</a>}
+        </div>
+      </div>
+      <Flash ok={sp.ok} err={sp.err} />
+      <div className="banner info small"><Icon name="alert" size={16} /> <span>The public events pages and any ticket checkout still run on WordPress. All {k!.upcoming_external} upcoming events with a ticket link are external referrals: their sales are <b>not tracked</b> and never counted here as Tokunbo tickets or revenue. Native tickets and RSVPs issued from this page are real records; paid native checkout needs Stripe on the new app.</span></div>
+      <section className="grid g4" aria-label="Events summary">
+        <a className="panel kpi" href={link(BASE, {}, { when: "upcoming", pub: "published" })}><span className="ico"><Icon name="calendar" /></span><span><span className="lbl">Upcoming Events</span><span className="val">{k!.upcoming}</span><span className="sub">Published, not cancelled, starting from now · {k!.upcoming_external} use an external ticket link</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { pub: "in_review" })}><span className="ico"><Icon name="inbox" /></span><span><span className="lbl">Awaiting Review</span><span className="val">{k!.review}</span><span className="sub">Submitted for review · {k!.changes} waiting on the organizer for changes</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { tab: "orders", kind: "paid" })}><span className="ico"><Icon name="card" /></span><span><span className="lbl">Native Tickets Sold</span><span className="val">{k!.sold_month}</span><span className="sub">Valid paid tickets this month (UTC) · {k!.rsvps_month} free RSVPs and {k!.comps_month} complimentary counted separately · external sales not tracked</span></span></a>
+        <a className="panel kpi" href={link(BASE, {}, { tab: "orders", kind: "paid" })}><span className="ico"><Icon name="money" /></span><span><span className="lbl">Platform Fees</span><span className="val">{fees.length === 0 ? money(0) : fees.length === 1 ? money(fees[0]!.fee, fees[0]!.currency) : `${fees.length} currencies`}</span><span className="sub">{fees.length > 1 ? fees.map((f) => money(f.fee, f.currency)).join(" · ") + " · " : ""}Our fee on native ticket orders this month (UTC), not the ticket value. Organizer funds excluded</span></span></a>
       </section>
-      <section className="panel">
-        <nav className="tabs">{[["upcoming", "Upcoming"], ["past", "Past"], ["organizers", "Organizers"], ["orders", "Ticket orders"], ["checkin", "Check-in"], ["refunds", "Refunds"], ["imports", "Imports"]].map(([k, l]) => (
-          <a key={k} href={link("/manage/events/", {}, { tab: k })} aria-current={tab === k ? "page" : undefined}>{l}</a>))}</nav>
-        {["upcoming", "past"].includes(tab) ? (
-          <>
-            <form className="filters" method="get"><input type="hidden" name="tab" value={tab} /><input type="search" name="q" defaultValue={q} placeholder="Search title or city" aria-label="Search events" /><button className="btn-a ghost">Search</button></form>
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Event</th><th>When (venue time)</th><th>Tickets</th><th></th></tr></thead>
-              <tbody>{rows.slice(0, PER).map((e) => (
-                <tr key={e.wp_id}><td><span className="ttl" dangerouslySetInnerHTML={{ __html: e.title }} /><span className="sub">{[e.venue, e.city, e.country].filter(Boolean).join(", ") || "No venue"}</span></td>
-                  <td>{e.start_local ?? day(e.starts_at)}<span className="sub">{e.timezone || "no time zone"}</span></td>
-                  <td>{e.website ? <span className="pill muted">External link</span> : e.cost ? e.cost : <span className="muted">Free / not set</span>}</td>
-                  <td style={{ whiteSpace: "nowrap" }}><a href={e.path} target="_blank" rel="noopener">View</a> · <a href={`https://tokunbocentral.com/wp-admin/post.php?post=${e.wp_id}&action=edit`} target="_blank" rel="noopener">Edit in WordPress</a></td></tr>
-              ))}</tbody></table></div>
-            <div className="pager"><span>Page {page}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/events/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/events/", sp, { page: String(page + 1) })}>Next</a>}</div>
-          </>
-        ) : (
-          <div className="empty"><b>Native ticketing still runs on WordPress.</b>Ticket orders, organizer dashboards, QR check-in and refunds use Stripe Connect in Snippets 180, 181, 185 and 193. No ticket orders exist in the export yet. These tabs switch on when ticketing moves; external-ticket events will never be counted as ticket revenue.</div>
+
+      <div className={panel && !expanded ? "split" : ""}>
+        {!expanded && (
+          <section className="panel">
+            <nav className="tabs" aria-label="Events sections">
+              {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "events" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
+            </nav>
+            {tab === "events" ? <EventsList sp={sp} staff={staff} />
+              : tab === "organizers" ? <Organizers sp={sp} staff={staff} />
+              : tab === "orders" ? <Orders sp={sp} staff={staff} />
+              : tab === "checkin" ? <CheckIn sp={sp} staff={staff} />
+              : tab === "refunds" ? <Refunds sp={sp} staff={staff} />
+              : <Imports sp={sp} staff={staff} />}
+          </section>
         )}
-      </section>
+        {formOpen ? <EventForm sp={sp} staff={staff} expanded={Boolean(expanded)} />
+          : open && tab === "events" ? <EventPanel id={open} sp={sp} staff={staff} expanded={Boolean(expanded)} />
+          : open && tab === "orders" ? <OrderPanel id={open} sp={sp} staff={staff} />
+          : open && tab === "organizers" ? <OrganizerPanel id={open} sp={sp} staff={staff} />
+          : null}
+      </div>
     </>
   );
 }

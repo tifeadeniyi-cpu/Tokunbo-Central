@@ -16,6 +16,7 @@ export const QUEUE_TYPES = {
   advert: { label: "Advertising order", team: "Campaigns", cap: "comms.manage" },
   dirsub: { label: "Directory submission", team: "Marketplace", cap: "directory.manage" },
   job: { label: "Job safety review", team: "Marketplace", cap: "jobs.safety" },
+  event: { label: "Event submission", team: "Marketplace", cap: "events.publish" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -65,6 +66,13 @@ const BASE = `
       coalesce(u.name, ''), s.received_at, case s.status when 'open' then 'pending' when 'escalated' then 'in_review' else s.status end,
       s.status not in ('open','escalated')
     from job_safety_reviews s join jobs j on j.id = s.job_id left join "user" u on u.id = j.employer_user_id
+    union all
+    select 'event', e.wp_id::text, 'Event: ' || e.title,
+      initcap(replace(a.ticketing_mode, '_', ' ')) || ' · ' || replace(a.listing_fee_state, '_', ' ') || coalesce(' · ' || to_char(e.starts_at, 'Mon DD'), ''),
+      coalesce(o.name, initcap(a.source)), coalesce(a.updated_at, e.modified_at, now()),
+      case a.publication when 'in_review' then 'pending' else a.publication end, a.publication not in ('in_review','changes_requested')
+    from event_admin a join events e on e.wp_id = a.event_wp_id left join event_organizers o on o.id = a.organizer_id
+    where a.publication in ('in_review','changes_requested') or exists (select 1 from admin_work w where w.object_type = 'event' and w.object_id = e.wp_id::text)
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,
