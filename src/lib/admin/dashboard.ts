@@ -268,7 +268,7 @@ export async function attention(staff: Staff): Promise<Check[]> {
   out.push({ key: "import", system: "WordPress import", condition: a.bad_paths ? `${a.bad_paths} published articles without a clean address · ${a.media_on_wp} files still served from WordPress` : `${a.media_on_wp} files still served from WordPress until cutover`, status: a.bad_paths ? "attention" : "unknown", checked: now, team: "Engineering", href: health || "/manage/content/" });
   if (can(staff, "icount.view") || sys) {
     const k = a.icount_k;
-    out.push({ key: "icount", system: "iCount privacy threshold", condition: k == null ? "No minimum group size is set" : k < 10 ? `Minimum group size is ${k}, below the policy floor of 10` : `Groups under ${k} responses are hidden in every aggregate`, status: k == null || k < 10 ? "failing" : "healthy", checked: now, team: "Insights", href: "/manage/icount/?tab=policy" });
+    out.push({ key: "icount", system: "iCount privacy threshold", condition: k == null ? "No minimum group size is set" : k < 10 ? `Minimum group size is ${k}, below the policy floor of 10` : `Groups under ${k} responses are hidden in every aggregate`, status: k == null || k < 10 ? "failing" : "healthy", checked: now, team: "Insights", href: "/manage/icount/?tab=publication&sub=methodology" });
   }
   const rank = { failing: 0, attention: 1, not_connected: 2, unknown: 3, healthy: 4 };
   return out.sort((x, y) => rank[x.status] - rank[y.status]);
