@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { applySafetyDecision } from "@/lib/admin/jobs";
 import { applyEventDecision } from "@/lib/admin/events";
 import { applyClaimDecision, applyReleaseDecision } from "@/lib/admin/artists";
+import { applyGigDecision, applyCaseDecision } from "@/lib/admin/gigs";
 import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
@@ -34,6 +35,8 @@ const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: 
   job: { approve: { label: "Safety checks passed", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Job rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   artist_claim: { approve: { label: "Claim approved; representative set", needsReason: false }, changes: { label: "Evidence requested", needsReason: true }, reject: { label: "Claim rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   release: { approve: { label: "Release approved (not yet published)", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Release rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  gig: { approve: { label: "Gig approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Gig rejected", needsReason: true }, reopen: { label: "Back in review", needsReason: true } },
+  gig_case: { approve: { label: "Case upheld (no money moved)", needsReason: true }, changes: { label: "Information requested", needsReason: true }, reject: { label: "Case not upheld", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   event: { approve: { label: "Event approved and published", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Event rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
 
@@ -51,6 +54,8 @@ async function submitterOf(type: QueueType, id: string): Promise<{ userId: strin
     job: sql`select u.id user_id, u.email, u.name from job_safety_reviews s join jobs j on j.id = s.job_id join "user" u on u.id = j.employer_user_id where s.id = ${id}`,
     artist_claim: sql`select u.id user_id, u.email, u.name from artist_claims c join "user" u on u.id = c.claimant_id where c.id = ${id}`,
     release: Promise.resolve([]),
+    gig: sql`select u.id user_id, u.email, u.name from gigs g join gig_providers p on p.id = g.provider_id join "user" u on u.id = p.user_id where g.id = ${id}`,
+    gig_case: sql`select u.id user_id, coalesce(u.email, '') email, coalesce(u.name, '') name from gig_cases c join gig_bookings b on b.id = c.booking_id join "user" u on u.id = b.buyer_user_id where c.id = ${id}`,
     event: sql`select u.id user_id, u.email, u.name from event_admin a join event_organizers o on o.id = a.organizer_id join "user" u on u.id = o.user_id where a.event_wp_id = ${id}`,
   };
   const rows = (await q[type]) as { user_id: string | null; email: string; name: string }[];
@@ -147,6 +152,20 @@ export async function decide(form: FormData) {
     before = r.before;
     after = r.after;
     revalidatePath("/manage/artists/");
+  } else if (type === "gig") {
+    // Same rule as Gigs & Bookings: needs an unrestricted provider and a free slot or a paid/waived listing fee.
+    const r = await applyGigDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/gigs/");
+  } else if (type === "gig_case") {
+    // Records the decision only. Any refund goes through the refund workflow on the booking (Finance approves).
+    const r = await applyCaseDecision(staff, id, decision, reason);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/gigs/");
   } else if (type === "event") {
     const r = await applyEventDecision(staff, id, decision, reason);
     if (!r.ok) done(form, FALLBACK, r.why, "err");
