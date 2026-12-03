@@ -23,14 +23,16 @@ export const CAPS = [
   "finance.view", "finance.refund",
   "tokens.view", "tokens.adjust",
   "comms.manage",
-  "icount.view",
+  "icount.view", "icount.quality", "icount.evidence", "icount.rules", "icount.draft", "icount.approve", "icount.publish",
+  "icount.withdrawals", "icount.retention", "icount.survey_edit", "icount.survey_activate", "icount.permissions", "icount.export",
   "audit.view",
   "settings.staff", "settings.system",
 ] as const;
 export type Cap = (typeof CAPS)[number];
 
 export const PRESETS = {
-  owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => c !== "icount.view") as Cap[] },
+  // iCount privacy caps are never implied by Owner: they come only from the iCount presets.
+  owner: { label: "Owner / Super Admin", caps: CAPS.filter((c) => !c.startsWith("icount.")) as Cap[] },
   operations: { label: "Operations Manager", caps: ["portal.view", "queue.review", "queue.assign", "members.view", "members.view_as", "community.moderate", "support.handle", "directory.manage", "directory.publish", "directory.claims", "directory.verify", "directory.reviews", "directory.corrections", "directory.archive", "directory.export", "finance.view", "tokens.view", "audit.view", "jobs.view", "jobs.edit", "jobs.close", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "events.edit", "attendees.view", "checkin.manage", "gigs.view", "gigs.edit", "providers.review", "bookings.manage", "artists.view", "artists.edit", "inquiries.view"] },
   editor: { label: "Editor / Content Manager", caps: ["portal.view", "queue.review", "content.edit", "content.publish", "artists.view", "artists.edit", "releases.manage", "placements.manage", "events.view"] },
   moderator: { label: "Community Moderator", caps: ["portal.view", "queue.review", "community.moderate", "members.view", "members.suspend", "jobs.view", "jobs.safety", "providers.review", "artists.claims", "artists.view", "gigs.view", "events.view"] },
@@ -38,7 +40,8 @@ export const PRESETS = {
   growth: { label: "Campaign / Growth Manager", caps: ["portal.view", "comms.manage"] },
   finance: { label: "Finance", caps: ["portal.view", "finance.view", "finance.refund", "tokens.view", "directory.entitlements", "jobs.view", "employers.view", "plans.manage", "credits.adjust", "events.view", "bookings.finance", "gigs.view", "bookings.disputes"] },
   support: { label: "Support Agent", caps: ["portal.view", "support.handle", "members.view", "members.view_as", "jobs.view", "employers.view", "candidates.view", "applications.view", "applications.support", "events.view", "attendees.view", "gigs.view", "bookings.manage", "artists.view", "inquiries.view"] },
-  privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view"] },
+  privacy: { label: "iCount Privacy Steward", caps: ["portal.view", "icount.view", "icount.quality", "icount.evidence", "icount.rules", "icount.draft", "icount.approve", "icount.publish", "icount.withdrawals", "icount.retention", "icount.survey_edit", "icount.survey_activate", "icount.permissions", "icount.export"] },
+  icount_analyst: { label: "iCount Analyst", caps: ["portal.view", "icount.view", "icount.quality", "icount.draft", "icount.export"] },
   technical: { label: "Technical Administrator", caps: ["portal.view", "settings.system", "audit.view"] },
 } satisfies Record<string, { label: string; caps: Cap[] }>;
 export type Preset = keyof typeof PRESETS;

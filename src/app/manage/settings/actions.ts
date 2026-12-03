@@ -7,6 +7,19 @@ import { done, text, ID } from "@/lib/admin/work";
 
 const FALLBACK = "/manage/settings/?tab=team";
 
+/**
+ * Presets carrying iCount privacy permissions need icount.permissions as well as settings.staff, so a general admin
+ * can't hand themselves or others access to the privacy workspace. Bootstrap: while nobody holds an iCount preset, an
+ * owner may grant the first one (audited like any grant).
+ */
+async function mayChangeICount(staff: Awaited<ReturnType<typeof assertCap>>, preset: Preset) {
+  if (!PRESETS[preset].caps.some((c) => c.startsWith("icount."))) return true;
+  if (staff.caps.has("icount.permissions")) return true;
+  const icountPresets = Object.entries(PRESETS).filter(([, v]) => v.caps.some((c) => c.startsWith("icount."))).map(([k]) => k);
+  const holders = (await sql`select 1 from admin_staff_roles where preset = any(${icountPresets}) and (expires_at is null or expires_at > now()) limit 1`) as unknown[];
+  return holders.length === 0;
+}
+
 export async function grantPreset(form: FormData) {
   const staff = await assertCap("settings.staff");
   const who = text(form, "who", 200).toLowerCase();
@@ -16,6 +29,7 @@ export async function grantPreset(form: FormData) {
   const [u] = (await sql`select id, name from "user" where lower(email) = ${who} or lower(username) = ${who} or id = ${who} limit 1`) as { id: string; name: string }[];
   if (!u) done(form, FALLBACK, "No member with that email or username. They need an account first (sign-up still runs on WordPress).", "err");
   if (u.id === staff.id) done(form, FALLBACK, "You can't change your own roles. Ask another owner.", "err");
+  if (!(await mayChangeICount(staff, preset))) done(form, FALLBACK, "iCount roles are granted by someone with iCount permission management.", "err");
   const expires = days > 0 ? new Date(Date.now() + Math.min(days, 365) * 86400_000).toISOString() : null;
   await sql`insert into admin_staff_roles (user_id, preset, granted_by, expires_at) values (${u.id}, ${preset}, ${staff.id}, ${expires})
     on conflict (user_id, preset) do update set granted_by = excluded.granted_by, granted_at = now(), expires_at = excluded.expires_at`;
@@ -31,6 +45,7 @@ export async function revokePreset(form: FormData) {
   const preset = String(form.get("preset") ?? "");
   if (!ID.test(user) || !(preset in PRESETS)) done(form, FALLBACK, "Unknown role.", "err");
   if (user === staff.id) done(form, FALLBACK, "You can't change your own roles.", "err");
+  if (!(await mayChangeICount(staff, preset as Preset))) done(form, FALLBACK, "iCount roles are changed by someone with iCount permission management.", "err");
   await sql`delete from admin_staff_roles where user_id = ${user} and preset = ${preset}`;
   const remaining = (await sql`select 1 from admin_staff_roles where user_id = ${user} and (expires_at is null or expires_at > now())
     union all select 1 from "user" where id = ${user} and role in ('administrator','editor')`) as unknown[];
