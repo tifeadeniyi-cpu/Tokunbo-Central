@@ -6,19 +6,25 @@ import { Flash } from "@/lib/admin/work";
 import { link } from "@/lib/admin/url";
 import { Icon } from "@/components/admin/Icon";
 import { RecordTimeline } from "@/components/admin/Timeline";
+import { periodFrom, reportingZone, revenue, REVENUE_DEFINITION, MARKETPLACE_TYPES } from "@/lib/admin/dashboard";
 import { setFulfillment, requestRefund, decideRefund, recordRefund } from "./actions";
 
 export const metadata: Metadata = { title: "Finance & Pricing" };
-type SP = { tab?: string; open?: string; ok?: string; err?: string };
+type SP = { tab?: string; open?: string; ok?: string; err?: string; p?: string; from?: string; to?: string; tz?: string };
 type Pay = { id: number; wp_id: number | null; product_type: string; order_ref: string; amount_minor: number; currency: string; provider: string; provider_ref: string | null; paid_at: string | null; fulfillment: string; refund_state: string; payer: string | null };
 
 export default async function Finance({ searchParams }: { searchParams: Promise<SP> }) {
   const staff = await requireCap("finance.view", "/manage/finance/");
   const sp = await searchParams;
   const tab = ["payments", "unfulfilled", "refunds", "subscriptions", "payouts", "disputes", "catalog"].includes(sp.tab ?? "") ? sp.tab! : "payments";
-  const totals = (await sql`select currency, sum(amount_minor)::bigint gross, sum(case when refund_state = 'refunded' then amount_minor else 0 end)::bigint refunded, count(*)::int n from payments group by currency`) as { currency: string; gross: number; refunded: number; n: number }[];
+  // Same definition and period handling as the Dashboard revenue card. Without ?p= the figures are all time.
+  const per = sp.p ? periodFrom(sp, await reportingZone()) : null;
+  const totals = await revenue(per ? per.start : new Date(0), per ? per.end : null);
+  const pStart = per ? per.start.toISOString() : null;
+  const pEnd = per ? per.end.toISOString() : null;
   const pays = ["payments", "unfulfilled"].includes(tab) ? ((await sql`select p.*, u.name payer from payments p left join "user" u on u.id = p.user_id
-      where ${tab} = 'payments' or (p.amount_minor > 0 and p.fulfillment in ('unfulfilled','in_progress') and p.refund_state = 'none')
+      where (${tab} = 'payments' or (p.amount_minor > 0 and p.fulfillment in ('unfulfilled','in_progress') and p.refund_state = 'none'))
+        and (${tab} <> 'payments' or ${pStart}::timestamptz is null or (p.paid_at >= ${pStart}::timestamptz and p.paid_at < ${pEnd}::timestamptz))
       order by p.paid_at desc nulls last limit 200`) as Pay[]) : [];
   const refunds = tab === "refunds" ? ((await sql`select r.*, a.name requester, d.name decider, p.product_type from refund_requests r left join "user" a on a.id = r.requested_by left join "user" d on d.id = r.decided_by join payments p on p.id = r.payment_id order by r.requested_at desc limit 100`) as { id: number; payment_id: number; amount_minor: number; currency: string; reason: string; status: string; requester: string | null; decider: string | null; requested_at: string; provider_ref: string; product_type: string }[]) : [];
   const openId = sp.open && /^\d{1,12}$/.test(sp.open) ? sp.open : null;
@@ -30,11 +36,14 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
       <Flash ok={sp.ok} err={sp.err} />
       <div className="banner"><Icon name="card" /> Checkout and Stripe webhooks still run on WordPress, and the new app has no Stripe key. Nothing here charges or refunds a card: refunds are approved here, made in Stripe, then recorded.</div>
       <section className="grid g4">
-        {totals.length === 0 ? <div className="panel">No payments recorded.</div> : totals.map((t) => (
-          <div key={t.currency} className="panel kpi"><span className="ico"><Icon name="money" /></span><span><span className="lbl">Net revenue ({t.currency.toUpperCase()})</span>
-            <span className="val">{money(Number(t.gross) - Number(t.refunded), t.currency)}</span><span className="sub">{t.n} payments · {money(t.refunded, t.currency)} refunded · all time</span></span></div>
-        ))}
+        {totals.length === 0 ? <div className="panel">No payments {per ? `in ${per.label.toLowerCase()}` : "recorded"}.</div> : totals.flatMap((t) => [
+          <div key={t.currency} className="panel kpi"><span className="ico"><Icon name="money" /></span><span><span className="lbl">Net platform revenue ({t.currency.toUpperCase()})</span>
+            <span className="val">{money(t.net, t.currency)}</span><span className="sub">{money(t.platform_gross, t.currency)} gross · {money(t.refunded, t.currency)} refunded · {per ? `${per.label} (${per.tz})` : "all time"}</span></span></div>,
+          <div key={t.currency + "m"} className="panel kpi"><span className="ico"><Icon name="users" /></span><span><span className="lbl">Gig &amp; ticket sales ({t.currency.toUpperCase()})</span>
+            <span className="val">{money(t.marketplace_gross, t.currency)}</span><span className="sub">Gross booking value, mostly seller and organizer funds · not platform revenue</span></span></div>,
+        ])}
       </section>
+      <p className="small muted" style={{ margin: "-8px 0 0" }}>{REVENUE_DEFINITION} Marketplace product types: {MARKETPLACE_TYPES.join(", ")}.{per && <> Payments list filtered to {per.label}. <a href={link("/manage/finance/", { tab: sp.tab })}>Show all time</a></>}</p>
       <div className={openId ? "split" : ""}>
         <section className="panel">
           <nav className="tabs">{[["payments", "Payments"], ["unfulfilled", "Paid, not fulfilled"], ["refunds", "Refunds"], ["subscriptions", "Subscriptions"], ["payouts", "Seller payouts"], ["disputes", "Disputes"], ["catalog", "Product catalog"]].map(([k, l]) => (

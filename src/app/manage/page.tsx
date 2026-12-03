@@ -1,91 +1,61 @@
 import type { Metadata } from "next";
-import { sql } from "@/lib/db";
-import { requireCap, can } from "@/lib/admin/permissions";
-import { queueCounts, queueList, QUEUE_TYPES, STATE_LABEL, type QueueType } from "@/lib/admin/queue";
-import { money, ago, dueLabel, when, day } from "@/lib/admin/format";
-import { Icon } from "@/components/admin/Icon";
+import { Suspense } from "react";
+import { requireCap, can, type Staff } from "@/lib/admin/permissions";
+import { QUEUE_TYPES, type QueueType } from "@/lib/admin/queue";
+import { money, initials } from "@/lib/admin/format";
+import { link } from "@/lib/admin/url";
+import { ZONES, zonedLabel, zonedDay } from "@/lib/admin/tz";
 import { Flash } from "@/lib/admin/work";
+import { Icon } from "@/components/admin/Icon";
+import {
+  PRESETS, periodFrom, periodParams, reportingZone, summary, board, schedule, attention, marketplace, supportSummary, REVENUE_DEFINITION,
+  type Period, type BoardCard, type Check,
+} from "@/lib/admin/dashboard";
 
 export const metadata: Metadata = { title: "Dashboard" };
+type SP = Record<string, string | undefined>;
+const BASE = "/manage/";
 
-const RANGES = { "7": "Last 7 days", "30": "Last 30 days", "90": "Last 90 days" } as const;
-// Refresh schedule of each feed the new app builds (src/lib/feeds); a feed is stale at twice its interval.
-const FEEDS: Record<string, { label: string; every: number }> = {
-  markets: { label: "Markets (stocks)", every: 15 * 60 }, "diaspora-feed": { label: "Diaspora news", every: 3600 },
-  fashion: { label: "Fashion feed", every: 6 * 3600 }, music: { label: "Music feed", every: 12 * 3600 },
-};
-const TYPE_ICON: Record<string, string> = { claim: "book", listing: "book", review: "star", story: "file", forum: "chat", flag: "shield", advert: "megaphone", dirsub: "book" };
-
-export default async function CommandCenter({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string; q?: string; denied?: string; ok?: string; err?: string }> }) {
-  const staff = await requireCap("portal.view", "/manage/");
+export default async function Dashboard({ searchParams }: { searchParams: Promise<SP> }) {
+  const staff = await requireCap("portal.view", BASE);
   const sp = await searchParams;
-  const range = (sp.range && sp.range in RANGES ? sp.range : "30") as keyof typeof RANGES;
-  const tab = ["today", "team", "activity"].includes(sp.tab ?? "") ? sp.tab! : "today";
-  const qtab = ["all", "mine", "overdue"].includes(sp.q ?? "") ? sp.q! : "all";
-  const days = Number(range);
+  const p = periodFrom(sp, await reportingZone());
   const types = (Object.keys(QUEUE_TYPES) as QueueType[]).filter((t) => staff.caps.has(QUEUE_TYPES[t].cap));
-  const seeQueue = can(staff, "queue.review") && types.length > 0;
-  const seeMoney = can(staff, "finance.view");
-
-  const [counts, queue, revenue, unfulfilled, active, scheduled, events, feeds, activity, attention, workload] = await Promise.all([
-    seeQueue ? queueCounts(staff.id, types) : null,
-    seeQueue ? queueList({ tab: qtab, me: staff.id, types, page: 1 }) : null,
-    seeMoney ? (sql`select product_type, currency, sum(amount_minor)::bigint gross,
-        sum(case when refund_state = 'refunded' then amount_minor else 0 end)::bigint refunded, count(*)::int n
-      from payments where paid_at > now() - make_interval(days => ${days}) group by 1, 2 order by gross desc` as unknown as Promise<{ product_type: string; currency: string; gross: number; refunded: number; n: number }[]>) : [],
-    seeMoney ? (sql`select count(*)::int n from payments where amount_minor > 0 and fulfillment in ('unfulfilled','in_progress') and refund_state = 'none'` as unknown as Promise<{ n: number }[]>) : [],
-    can(staff, "members.view") ? (sql`select count(distinct "userId")::int n from session where "updatedAt" > now() - make_interval(days => ${days})` as unknown as Promise<{ n: number }[]>) : [],
-    sql`select p.wp_id, p.title, coalesce(e.scheduled_for, p.published_at) at, coalesce(e.workflow, 'scheduled') workflow from posts p left join editorial_items e on e.source = 'post' and e.ref = p.wp_id::text
-      where (p.status = 'future' or e.workflow = 'scheduled' or (e.scheduled_for is not null and e.workflow in ('approved','in_review','draft'))) and p.status <> 'publish' and coalesce(e.scheduled_for, p.published_at) > now() - interval '1 day'
-      order by 3 limit 4` as unknown as Promise<{ wp_id: number; title: string; at: string; workflow: string }[]>,
-    sql`select title, path, starts_at from events where status = 'publish' and starts_at > now() order by starts_at limit 2` as unknown as Promise<{ title: string; path: string; starts_at: string }[]>,
-    sql`select key, updated_at, extract(epoch from now() - updated_at)::int age from feed_cache` as unknown as Promise<{ key: string; updated_at: string; age: number }[]>,
-    can(staff, "audit.view") || tab === "activity" ? (sql`select at, actor_label, action, object_type, object_id, reason from admin_audit
-      where ${can(staff, "audit.view")} or actor_id = ${staff.id} order by at desc limit 15` as unknown as Promise<{ at: string; actor_label: string; action: string; object_type: string; object_id: string; reason: string }[]>) : [],
-    sql`select
-        (select count(*)::int from posts p left join editorial_items e on e.source = 'post' and e.ref = p.wp_id::text
-          where p.status <> 'publish' and coalesce(e.workflow, '') <> 'archived' and coalesce(e.consent_ref, '') = ''
-            and exists (select 1 from post_terms pt join terms t on t.wp_id = pt.term_wp_id and t.taxonomy = pt.taxonomy where pt.post_wp_id = p.wp_id and pt.taxonomy = 'category' and t.name ~* 'spotlight|community voices|reader')) consent,
-        (select count(*)::int from service_orders where review_status = 'approved' and fulfillment in ('not_started','scheduled') and not is_test) unfulfilled_orders,
-        (select count(*)::int from admin_messages where status in ('not_sent','failed') and created_at > now() - interval '7 days') undelivered,
-        (select count(*)::int from support_messages where status in ('new','open','waiting') and (topic ilike '%privacy%' or subject ~* 'privacy|delete my|my data')) privacy,
-        (select count(*)::int from media where blob_url is null) media_on_wp, (select count(*)::int from media) media_total,
-        (select count(*)::int from posts where status = 'publish' and path like '/?%') bad_paths` as unknown as Promise<{ consent: number; unfulfilled_orders: number; undelivered: number; privacy: number; media_on_wp: number; media_total: number; bad_paths: number }[]>,
-    tab === "team" && can(staff, "queue.assign") ? (sql`select coalesce(u.name, 'Unassigned') who, count(*)::int n from admin_work w left join "user" u on u.id = w.assignee_id group by 1 order by n desc` as unknown as Promise<{ who: string; n: number }[]>) : [],
-  ]);
-
-  const byCur = new Map<string, number>();
-  for (const r of revenue) byCur.set(r.currency, (byCur.get(r.currency) ?? 0) + Number(r.gross) - Number(r.refunded));
-  const net = [...byCur.entries()];
-  const maxGross = Math.max(1, ...revenue.map((r) => Number(r.gross)));
-  const unf = unfulfilled[0]?.n ?? 0;
-  const att = attention[0]!;
+  const here = link(BASE, sp);
+  const refreshed = new Date();
   const create: [string, string, string][] = [
     ...(can(staff, "content.edit") ? [["/manage/content/?new=1", "Article", "file"]] as [string, string, string][] : []),
-    ...(can(staff, "community.moderate") ? [["/manage/community/?new=announcement", "Community announcement", "megaphone"]] as [string, string, string][] : []),
     ...(can(staff, "directory.manage") ? [["/manage/directory/?new=listing", "Directory listing", "book"]] as [string, string, string][] : []),
-    ...(can(staff, "support.handle") ? [["/manage/support/?tab=replies", "Saved reply", "chat"], ["/manage/support/?tab=help", "Help article", "headset"]] as [string, string, string][] : []),
+    ...(can(staff, "jobs.edit") ? [["/manage/jobs/?new=job", "Job", "briefcase"]] as [string, string, string][] : []),
   ];
+  const showBoard = (can(staff, "queue.review") && types.length > 0) || can(staff, "support.handle") || can(staff, "comms.manage");
 
   return (
     <>
-      <div className="adm-head">
+      <div className="adm-head dash-head">
         <div>
           <h1>Dashboard</h1>
-          <p>What needs attention, who owns it, and what is due.</p>
+          <p>Your daily operations, at a glance.</p>
+          <span className="meta">Period figures: {p.label} · {p.tz.replace("_", " ")} time · Refreshed {zonedLabel(refreshed, p.tz)} · <a href={here}>Refresh</a></span>
         </div>
         <div className="actions">
-          <form method="get" className="filters" style={{ margin: 0 }}>
-            <input type="hidden" name="tab" value={tab} />
-            <select name="range" defaultValue={range} aria-label="Date range">
-              {Object.entries(RANGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <form method="get" className="dash-range" aria-label="Reporting period">
+            {sp.work && <input type="hidden" name="work" value={sp.work} />}
+            <select name="p" defaultValue={p.preset} aria-label="Date range">
+              {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <input type="date" name="from" defaultValue={p.from} aria-label="From (custom range)" max={zonedDay(refreshed, p.tz)} />
+            <input type="date" name="to" defaultValue={p.to} aria-label="To (custom range)" max={zonedDay(refreshed, p.tz)} />
+            <select name="tz" defaultValue={p.tz} aria-label="Reporting time zone">
+              {ZONES.map((z) => <option key={z} value={z}>{z.replace("_", " ")}</option>)}
             </select>
             <button className="btn-a ghost">Apply</button>
           </form>
           {create.length > 0 && (
             <details className="menu">
-              <summary className="btn-a"><Icon name="plus" size={18} /> Create new</summary>
-              <div className="menu-pop right">{create.map(([href, label, ic]) => <a key={href} href={href}><Icon name={ic} size={16} /> {label}</a>)}</div>
+              <summary className="btn-a">Create new <Icon name="plus" size={18} /></summary>
+              <div className="menu-pop right">{create.map(([href, label, ic]) => <a key={href} href={href}><Icon name={ic} size={16} /> {label}</a>)}
+                <p className="small muted" style={{ marginTop: 6 }}>Events, campaigns and support tickets can&apos;t be created from the admin yet.</p></div>
             </details>
           )}
         </div>
@@ -93,160 +63,250 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       {sp.denied && <div className="flash err" role="alert">You don&apos;t have permission for that workspace ({sp.denied}). Ask an owner to add the right role in Settings.</div>}
       <Flash ok={sp.ok} err={sp.err} />
 
-      <section className="grid g4" aria-label="Key figures">
-        {seeMoney && (
-          <a className="panel kpi" href="/manage/finance/">
-            <span className="ico"><Icon name="money" /></span>
-            <span><span className="lbl">Net revenue</span>
-              <span className="val">{net.length === 0 ? money(0) : net.length === 1 ? money(net[0]![1], net[0]![0]) : `${net.length} currencies`}</span>
-              <span className="sub">After refunds · {RANGES[range].toLowerCase()} · from recorded Stripe payments</span></span>
-          </a>
-        )}
-        {can(staff, "members.view") && (
-          <a className="panel kpi" href="/manage/members/">
-            <span className="ico"><Icon name="users" /></span>
-            <span><span className="lbl">Active members</span><span className="val">{active[0]?.n ?? 0}</span>
-              <span className="sub">Signed in on the new site · {RANGES[range].toLowerCase()}</span></span>
-          </a>
-        )}
-        {seeQueue && counts && (
-          <a className="panel kpi" href="/manage/inbox/">
-            <span className="ico"><Icon name="inbox" /></span>
-            <span><span className="lbl">Awaiting approval</span><span className="val">{counts.open}</span>
-              <span className="sub">{counts.mine} assigned to you · {counts.overdue} overdue</span></span>
-          </a>
-        )}
-        {seeMoney && (
-          <a className="panel kpi" href="/manage/finance/?tab=unfulfilled">
-            <span className="ico"><Icon name="box" /></span>
-            <span><span className="lbl">Paid, not fulfilled</span><span className="val">{unf}</span>
-              <span className="sub">Paid orders with no delivery recorded</span></span>
-          </a>
-        )}
-      </section>
+      <Suspense fallback={<div className="dash-top"><div className="panel wload">Loading key figures…</div></div>}>
+        <Widget name="Key figures" retry={here}>{() => Summary({ staff, p, types })}</Widget>
+      </Suspense>
 
-      {seeQueue && counts && (counts.overdue > 0 ? (
-        <div className="banner"><Icon name="alert" /> {counts.overdue} {counts.overdue === 1 ? "commitment is" : "commitments are"} overdue <a href="/manage/inbox/?tab=overdue">Review now →</a></div>
-      ) : (
-        <div className="banner info"><Icon name="check" /> Nothing is overdue. Service-commitment timers only run for queue types switched on in Settings. <a href="/manage/settings/?tab=commitments">Commitments →</a></div>
-      ))}
-
-      <nav className="tabs" aria-label="Command Center views">
-        {[["today", "Today"], ["team", "Team workload"], ["activity", "Activity"]].map(([k, l]) => (
-          <a key={k} href={`/manage/?tab=${k}&range=${range}`} aria-current={tab === k ? "page" : undefined}>{l}</a>
-        ))}
-      </nav>
-
-      {tab === "team" ? (
-        <section className="panel">
-          <div className="panel-h"><h2>Team workload</h2></div>
-          {!can(staff, "queue.assign") ? <p className="muted">Team workload is visible to people who can assign work.</p> : workload.length === 0 ? (
-            <div className="empty"><b>No work has been assigned yet.</b>Assign items from the Approval Inbox and they appear here by owner.</div>
-          ) : (
-            <table className="tbl"><thead><tr><th>Owner</th><th className="num">Open items</th></tr></thead>
-              <tbody>{workload.map((w) => <tr key={w.who}><td>{w.who}</td><td className="num">{w.n}</td></tr>)}</tbody></table>
+      <div className="dash-mid">
+        {showBoard ? (
+          <Suspense fallback={<section className="panel wload">Loading priorities…</section>}>
+            <Widget name="Today's priorities" retry={here}>{() => Priorities({ staff, types, sp, p })}</Widget>
+          </Suspense>
+        ) : <section className="panel"><h2>Today&apos;s priorities</h2><div className="empty"><b>No work queues in your role.</b>Your role doesn&apos;t include a review or case queue. An owner can change roles in Settings.</div></section>}
+        <div className="dash-side">
+          {can(staff, "content.edit") && (
+            <Suspense fallback={<section className="panel wload">Loading schedule…</section>}>
+              <Widget name="Publishing schedule" retry={here}>{() => Schedule({ tz: p.tz })}</Widget>
+            </Suspense>
           )}
-        </section>
-      ) : tab === "activity" ? (
-        <section className="panel">
-          <div className="panel-h"><h2>Activity</h2>{can(staff, "audit.view") && <a href="/manage/settings/?tab=audit">Full audit log →</a>}</div>
-          {activity.length === 0 ? <div className="empty"><b>No staff actions recorded yet.</b>Every approval, assignment and change made in this portal is logged here.</div> : (
-            <ul className="timeline">{activity.map((a, i) => (
-              <li key={i}><b>{a.actor_label}</b> {a.action.replace(/[._]/g, " ")} · {a.object_type} {a.object_id}{a.reason ? ` · “${a.reason}”` : ""}<span className="muted">{when(a.at)}</span></li>
-            ))}</ul>
-          )}
-        </section>
-      ) : (
-        <div className="grid g-wide">
-          {seeQueue && queue && (
-            <section className="panel">
-              <div className="panel-h"><h2>Priority work queue</h2><a href={`/manage/inbox/${qtab === "all" ? "" : `?tab=${qtab}`}`}>View all →</a></div>
-              <nav className="seg" aria-label="Queue filter" style={{ marginBottom: 10 }}>
-                {[["all", `All (${counts?.open ?? 0})`], ["mine", `Assigned to me (${counts?.mine ?? 0})`], ["overdue", `Overdue (${counts?.overdue ?? 0})`]].map(([k, l]) => <a key={k} href={`/manage/?range=${range}${k === "all" ? "" : `&q=${k}`}`} aria-current={qtab === k ? "page" : undefined}>{l}</a>)}
-              </nav>
-              {queue.rows.length === 0 ? <div className="empty"><b>{qtab === "mine" ? "Nothing is assigned to you." : qtab === "overdue" ? "Nothing is overdue." : "The queue is empty."}</b>New submissions, claims, orders and flagged posts land here.</div> : (
-                <div className="tbl-wrap"><table className="tbl">
-                  <thead><tr><th>Item</th><th>Team</th><th>Due</th><th>Status</th><th></th></tr></thead>
-                  <tbody>{queue.rows.slice(0, 6).map((r) => {
-                    const d = dueLabel(r.due_at);
-                    return (
-                      <tr key={r.type + r.id}>
-                        <td><span style={{ display: "flex", gap: 10 }}><span className="avatar sm" aria-hidden><Icon name={TYPE_ICON[r.type] ?? "inbox"} size={14} /></span>
-                          <span><a className="ttl" href={`/manage/inbox/?open=${r.type}:${r.id}`}>{r.title}</a><span className="sub">{QUEUE_TYPES[r.type].label} · {ago(r.received_at)}</span></span></span></td>
-                        <td>{QUEUE_TYPES[r.type].team}</td>
-                        <td className={`nowrap ${d.tone === "bad" ? "t-bad" : d.tone === "warn" ? "t-warn" : "muted"}`}>{d.text}</td>
-                        <td><span className={`pill ${r.escalated ? "bad" : r.state === "pending" || r.state === "open" || r.state === "draft" ? "warn" : ""}`}>{r.escalated ? "Escalated" : STATE_LABEL[r.state] ?? r.state.replace(/_/g, " ")}</span></td>
-                        <td><a href={`/manage/inbox/?open=${r.type}:${r.id}`}>Review →</a></td>
-                      </tr>
-                    );
-                  })}</tbody>
-                </table></div>
-              )}
-            </section>
-          )}
-          {seeMoney && (
-            <section className="panel">
-              <div className="panel-h"><h2>Revenue by product</h2></div>
-              <p className="muted small" style={{ marginTop: -8 }}>Gross = what customers paid, before refunds and Stripe fees. Net (top card) = gross minus refunds. Per currency, never summed across currencies · {RANGES[range].toLowerCase()}</p>
-              {revenue.length === 0 ? <div className="empty"><b>No payments in this period.</b>Payments appear when Stripe confirms a checkout.</div> : (
-                <ul className="list">{revenue.map((r) => (
-                  <li key={r.product_type + r.currency}>
-                    <span className="grow"><b>{r.product_type.replace(/_/g, " ") || "other"}</b><span>{r.n} payment{r.n === 1 ? "" : "s"}{Number(r.refunded) ? ` · ${money(r.refunded, r.currency)} refunded` : ""}</span>
-                      <span className="bar" style={{ display: "block", marginTop: 6 }}><i style={{ width: `${Math.max(3, (Number(r.gross) / maxGross) * 100)}%` }} /></span></span>
-                    <b>{money(r.gross, r.currency)}</b>
-                  </li>
-                ))}</ul>
-              )}
-              <p style={{ textAlign: "right", margin: "10px 0 0" }}><a href="/manage/finance/">View finance →</a></p>
-            </section>
-          )}
+          <Suspense fallback={<section className="panel wload">Running checks…</section>}>
+            <Widget name="Platform attention" retry={here}>{() => Attention({ staff, tz: p.tz })}</Widget>
+          </Suspense>
         </div>
-      )}
+      </div>
 
-      {tab === "today" && (
-        <div className="grid g2">
-          <section className="panel">
-            <div className="panel-h"><h2>Publishing &amp; delivery</h2>{can(staff, "content.edit") && <a href="/manage/content/?view=calendar">Open calendar →</a>}</div>
-            <ul className="list">
-              {scheduled.map((p) => <li key={p.wp_id}><span className="ico"><Icon name="file" /></span><span className="grow"><a href={`/manage/content/?type=article&open=post:${p.wp_id}`}><b dangerouslySetInnerHTML={{ __html: p.title }} /></a><span>{p.workflow === "scheduled" ? "Scheduled article" : `Planned · ${p.workflow.replace("_", " ")}`}</span></span><span className={`pill ${p.workflow === "scheduled" ? "" : "warn"}`}>{day(p.at)}</span></li>)}
-              {events.map((e) => <li key={e.path}><span className="ico"><Icon name="calendar" /></span><span className="grow"><b dangerouslySetInnerHTML={{ __html: e.title }} /><span>Upcoming event</span></span><span className="pill">{day(e.starts_at)}</span></li>)}
-              <li><span className="ico"><Icon name="user" /></span><span className="grow"><b>Spotlights awaiting consent</b><span>Unpublished reader and spotlight stories with no consent record</span></span>{att.consent ? <a className="pill warn" href="/manage/content/?type=article&status=draft">{att.consent}</a> : <span className="pill ok">0</span>}</li>
-              <li><span className="ico"><Icon name="megaphone" /></span><span className="grow"><b>Approved orders not yet delivered</b><span>Promotions and listing orders approved but not marked delivered</span></span>{att.unfulfilled_orders ? <a className="pill warn" href="/manage/inbox/?type=advert&tab=completed">{att.unfulfilled_orders}</a> : <span className="pill ok">0</span>}</li>
-            </ul>
-          </section>
-          <section className="panel">
-            <div className="panel-h"><h2>Platform attention</h2>{can(staff, "settings.system") && <a href="/manage/settings/?tab=health">System health →</a>}</div>
-            <ul className="list">
-              {Object.entries(FEEDS).map(([k, f]) => {
-                const row = feeds.find((x) => x.key === k);
-                const stale = !row || row.age > f.every * 2;
-                return (
-                  <li key={k}><span className="ico"><Icon name="refresh" /></span>
-                    <span className="grow"><b>{f.label}</b><span>{row ? `Last refreshed ${when(row.updated_at)}` : "Not built on this database yet"}</span></span>
-                    <span className={`pill ${stale ? "warn" : "ok"}`}>{stale ? "Check freshness" : "Fresh"}</span></li>
-                );
-              })}
-              <li><span className="ico"><Icon name="mail" /></span><span className="grow"><b>Undelivered messages</b><span>Last 7 days: not sent or failed</span></span>{att.undelivered ? <a className="pill warn" href="/manage/support/?tab=delivery">{att.undelivered}</a> : <span className="pill ok">0</span>}</li>
-              <li><span className="ico"><Icon name="lock" /></span><span className="grow"><b>Privacy and data requests</b><span>Open support cases asking about personal data</span></span>{att.privacy ? <a className="pill warn" href="/manage/members/?tab=requests">{att.privacy}</a> : <span className="pill ok">0</span>}</li>
-              <li><span className="ico"><Icon name="image" /></span><span className="grow"><b>Import status</b><span>{att.media_on_wp} of {att.media_total} files still served from WordPress · {att.bad_paths} published articles without a clean address</span></span><span className={`pill ${att.bad_paths ? "warn" : "muted"}`}>{att.bad_paths ? "Check" : "Until cutover"}</span></li>
-              <li><span className="ico"><Icon name="card" /></span><span className="grow"><b>Payment callbacks</b><span>Stripe webhooks still land on WordPress until payments move to the new app</span></span><span className="pill muted">On WordPress</span></li>
-              {can(staff, "icount.view") || can(staff, "settings.system") ? (
-                <li><span className="ico"><Icon name="layers" /></span><span className="grow"><b>iCount publication policy</b><span>Groups under the threshold are hidden in every aggregate</span></span><a className="pill warn" href="/manage/icount/?tab=policy">Review required</a></li>
-              ) : null}
-            </ul>
-          </section>
-        </div>
-      )}
+      <div className="dash-low">
+        {(can(staff, "directory.manage") || can(staff, "jobs.view")) && (
+          <Suspense fallback={<section className="panel wload">Loading marketplace…</section>}>
+            <Widget name="Marketplace overview" retry={here}>{() => Marketplace({ staff })}</Widget>
+          </Suspense>
+        )}
+        {(can(staff, "support.handle") || can(staff, "community.moderate")) && (
+          <Suspense fallback={<section className="panel wload">Loading support…</section>}>
+            <Widget name="Support & community" retry={here}>{() => SupportCommunity({ staff })}</Widget>
+          </Suspense>
+        )}
+      </div>
 
-      <section className="panel quick">
-        <h2>Quick actions</h2>
-        {seeQueue && <a className="btn-a ghost" href="/manage/inbox/"><Icon name="inbox" size={18} /> Review submissions</a>}
-        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/content/?new=1"><Icon name="pencil" size={18} /> Write an article</a>}
-        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/content/media/?alt=missing"><Icon name="image" size={18} /> Fix missing alt text</a>}
-        {can(staff, "community.moderate") && <a className="btn-a ghost" href="/manage/community/?tab=reports"><Icon name="flag" size={18} /> Review reports</a>}
-        {can(staff, "members.view") && <a className="btn-a ghost" href="/manage/members/?tab=new"><Icon name="users" size={18} /> New members</a>}
-        {can(staff, "support.handle") && <a className="btn-a ghost" href="/manage/support/"><Icon name="headset" size={18} /> Open support</a>}
+      <section className="dash-quick" aria-label="Quick actions">
+        {can(staff, "content.edit") && <a className="btn-a ghost" href="/manage/content/?new=1"><Icon name="pencil" size={18} /> Create article</a>}
+        {can(staff, "directory.manage") && <a className="btn-a ghost" href="/manage/directory/?new=listing"><Icon name="plus" size={18} /> Add listing</a>}
+        {can(staff, "queue.review") && types.length > 0 && <a className="btn-a ghost" href="/manage/inbox/"><Icon name="layers" size={18} /> Review submissions</a>}
+        <span className="small muted">Live data · nothing on this page is sample data</span>
       </section>
     </>
+  );
+}
+
+/** Renders one widget; if its data fails to load, only this widget shows an error with a retry link. */
+async function Widget({ name, retry, children }: { name: string; retry: string; children: () => Promise<React.ReactNode> }) {
+  try {
+    return <>{await children()}</>;
+  } catch (e) {
+    console.error(`[dashboard] ${name} failed`, e instanceof Error ? e.message : e);
+    return (
+      <section className="panel wfail" role="status">
+        <h2>{name}</h2>
+        <div className="empty"><b>This section couldn&apos;t load.</b>The rest of the dashboard is unaffected. <a href={retry}>Try again</a></div>
+      </section>
+    );
+  }
+}
+
+async function Summary({ staff, p, types }: { staff: Staff; p: Period; types: QueueType[] }) {
+  const s = await summary(staff, p, types);
+  const rp = periodParams(p);
+  const fin = link("/manage/finance/", {}, rp);
+  const seen = p.preset === "7d" ? "7" : p.preset === "30d" ? "30" : undefined;
+  return (
+    <section className="dash-top" aria-label="Key figures">
+      {s.rev ? (
+        <div className="rev">
+          <span className="ico"><Icon name="coin" size={40} /></span>
+          <div>
+            <h2>Net platform revenue</h2>
+            {s.rev.length === 0 ? <div className="amt">{money(0)}<small>USD</small></div>
+              : s.rev.length === 1 ? <div className="amt">{money(s.rev[0]!.net, s.rev[0]!.currency)}<small>{s.rev[0]!.currency.toUpperCase()}</small></div>
+              : <ul aria-label="Net platform revenue by currency">{s.rev.map((r) => <li key={r.currency}>{money(r.net, r.currency)} {r.currency.toUpperCase()}</li>)}</ul>}
+            <p>After refunds · {p.label}{s.rev.length > 1 ? " · currencies are shown separately (no reporting currency is set)" : ""}</p>
+            {s.rev.some((r) => r.marketplace_gross > 0) && <p>Excludes {s.rev.filter((r) => r.marketplace_gross > 0).map((r) => money(r.marketplace_gross, r.currency)).join(" + ")} of gig and ticket sales (seller and organizer funds)</p>}
+            <p style={{ marginTop: 6 }}><a href={fin} title={REVENUE_DEFINITION}>View report →</a></p>
+          </div>
+        </div>
+      ) : null}
+      {s.active !== null && (
+        <a className="mcard" href={link("/manage/members/", {}, { seen, sort: "seen" })}>
+          <Icon name="users" size={28} />
+          <span className="v">{s.active.toLocaleString("en-US")}</span><span className="l">Active members</span>
+          <span className="s">Distinct members signed in on the new site · {p.label}</span>
+        </a>
+      )}
+      {s.approvals && (
+        <a className="mcard" href="/manage/inbox/">
+          <Icon name="check" size={28} />
+          <span className="v">{s.approvals.open}</span><span className="l">Pending approvals</span>
+          <span className="s">Current backlog · {s.approvals.overdue} overdue · {s.approvals.mine} assigned to you</span>
+        </a>
+      )}
+      {s.delivery && (
+        <a className="mcard" href="/manage/finance/?tab=unfulfilled">
+          <Icon name="box" size={28} />
+          <span className="v">{s.delivery.payments + s.delivery.orders}</span><span className="l">Paid, awaiting delivery</span>
+          <span className="s">Current · paid orders not yet delivered ({s.delivery.payments} payments, {s.delivery.orders} promotion orders) · refunded excluded</span>
+        </a>
+      )}
+    </section>
+  );
+}
+
+const COLS: [BoardCard["column"], string, string][] = [["review", "Needs review", "alert"], ["progress", "In progress", "refresh"], ["overdue", "Overdue", "clock"]];
+
+function dueText(c: BoardCard) {
+  if (!c.due) return { text: "No due date", tone: "muted" };
+  const ms = Date.parse(c.due) - Date.now();
+  const unit = c.dueKind === "commitment" ? "business-day commitment" : "due";
+  if (ms < 0) {
+    const h = Math.round(-ms / 3600000);
+    return { text: h < 24 ? `${h || 1} h overdue` : `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? "" : "s"} overdue`, tone: "bad", title: unit };
+  }
+  const h = Math.round(ms / 3600000);
+  return { text: h < 24 ? `Due in ${h || 1} h` : `Due in ${Math.round(h / 24)} days`, tone: h < 24 ? "warn" : "", title: unit };
+}
+
+async function Priorities({ staff, types, sp, p }: { staff: Staff; types: QueueType[]; sp: SP; p: Period }) {
+  const mine = sp.work !== "all";
+  const b = await board(staff, types, mine);
+  const keep = { ...periodParams(p), work: sp.work };
+  const firstWithWork = COLS.find(([k]) => b.columns[k].total > 0)?.[0] ?? "review";
+  const col = sp.col && ["review", "progress", "overdue"].includes(sp.col) ? sp.col : b.columns.overdue.total ? "overdue" : firstWithWork;
+  return (
+    <section className="panel" aria-labelledby="prio-h">
+      <div className="panel-h"><h2 id="prio-h">Today&apos;s priorities</h2><a href={mine ? "/manage/inbox/?tab=mine" : "/manage/inbox/"}>View all work →</a></div>
+      <nav className="seg" aria-label="Whose work" style={{ marginLeft: 0, marginBottom: 12 }}>
+        <a href={link(BASE, keep, { work: undefined, col: undefined })} aria-current={mine ? "page" : undefined}>My work</a>
+        <a href={link(BASE, keep, { work: "all", col: undefined })} aria-current={!mine ? "page" : undefined}>All teams</a>
+      </nav>
+      <nav className="seg colpick" aria-label="Board column">
+        {COLS.map(([k, l]) => <a key={k} href={link(BASE, keep, { col: k })} aria-current={col === k ? "page" : undefined}>{l} ({b.columns[k].total})</a>)}
+      </nav>
+      <div className="board" data-col={col}>
+        {COLS.map(([k, l, ic]) => {
+          const c = b.columns[k];
+          return (
+            <div key={k} className={`bcol ${k}`} role="region" aria-label={`${l}, ${c.total}`}>
+              <h3><Icon name={ic} size={18} /> {l} ({c.total})</h3>
+              {c.cards.length === 0 ? <p className="none">{k === "overdue" ? "Nothing is overdue." : k === "progress" ? (mine ? "Nothing assigned to you is in progress." : "Nothing is in progress.") : mine ? "Nothing assigned to you is waiting for review." : "Nothing is waiting for review."}</p>
+                : c.cards.map((x) => {
+                  const d = dueText(x);
+                  return (
+                    <a key={x.key} className="bcard" href={x.href}>
+                      <b>{x.title}</b>
+                      <span className="src"><Icon name="layers" size={14} /><span>{x.source} · {x.ref}</span></span>
+                      <span className="row">
+                        <span className={`pill ${d.tone}`} title={d.title}>{d.text}</span>
+                        <span className="pill muted">{x.status}</span>
+                      </span>
+                      <span className="row" style={{ marginTop: 8 }}>
+                        {x.assignee ? <><span className="avatar sm" aria-hidden="true">{initials(x.assignee)}</span> {x.assignee}</> : <span className="muted">Unassigned</span>}
+                        <span className="go" aria-hidden="true">Open →</span>
+                      </span>
+                    </a>
+                  );
+                })}
+              {c.total > c.cards.length && <a className="more" href={k === "overdue" ? "/manage/inbox/?tab=overdue" : mine ? "/manage/inbox/?tab=mine" : "/manage/inbox/"}>{c.total - c.cards.length} more →</a>}
+            </div>
+          );
+        })}
+      </div>
+      <p className="small muted" style={{ margin: "10px 0 0" }}>From: {b.sources.join(", ")}. Not yet included: {b.missing.join("; ")}. Cards open the source record; decisions are made there, so the board can&apos;t skip a review step. Business-day commitments follow the deadlines set in Settings.</p>
+    </section>
+  );
+}
+
+const STATE: Record<string, [string, string]> = { scheduled: ["Scheduled", "ok"], ready: ["Ready", ""], review: ["In review", "warn"], draft: ["Planned draft", "muted"] };
+
+async function Schedule({ tz }: { tz: string }) {
+  const items = await schedule(tz);
+  const today = zonedDay(new Date(), tz);
+  const tomorrow = zonedDay(new Date(Date.now() + 86400000), tz);
+  const dayName = (at: string) => { const d = zonedDay(at, tz); return d === today ? "Today" : d === tomorrow ? "Tomorrow" : null; };
+  const time = (at: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  return (
+    <section className="panel" aria-labelledby="pub-h">
+      <div className="panel-h"><h2 id="pub-h">Publishing schedule</h2><a href="/manage/content/?view=calendar">View calendar →</a></div>
+      {items.length === 0 ? <div className="empty"><b>Nothing is planned from today.</b>Scheduled articles and dated drafts appear here.</div> : (
+        <ul className="tl">{items.map((i) => {
+          const [l, tone] = STATE[i.state]!;
+          return (
+            <li key={i.key} className={i.state}>
+              <span><b>{dayName(i.at) ? `${dayName(i.at)} ${time(i.at)}` : zonedLabel(i.at, tz)}</b><a href={i.href} dangerouslySetInnerHTML={{ __html: i.title }} /><span> · {i.kind}{i.owner ? ` · ${i.owner}` : ""}</span></span>
+              <span className={`pill ${tone}`}>{l}</span>
+            </li>
+          );
+        })}</ul>
+      )}
+      <p className="small muted" style={{ margin: "8px 0 0" }}>Times in {tz.replace("_", " ")}. Only confirmed publications are marked Scheduled. Campaigns and newsletters aren&apos;t scheduled from the new app yet.</p>
+    </section>
+  );
+}
+
+const CHECK: Record<Check["status"], [string, string, string]> = { failing: ["Failing", "bad", "alert"], attention: ["Needs attention", "warn", "alert"], not_connected: ["Not connected", "muted", "link"], unknown: ["Unknown", "muted", "clock"], healthy: ["Healthy", "ok", "check"] };
+
+async function Attention({ staff, tz }: { staff: Staff; tz: string }) {
+  const checks = await attention(staff);
+  const shown = checks.slice(0, 7);
+  return (
+    <section className="panel" aria-labelledby="att-h">
+      <div className="panel-h"><h2 id="att-h">Platform attention</h2>{can(staff, "settings.system") && <a href="/manage/settings/?tab=health">System health →</a>}</div>
+      <ul className="attn">{shown.map((c) => {
+        const [l, tone, ic] = CHECK[c.status];
+        return (
+          <li key={c.key}><Icon name={ic} size={18} />
+            <span><a href={c.href}><b>{c.system}</b></a><span>{c.condition} · {c.team} · checked {zonedLabel(c.checked, tz)}</span></span>
+            <span className={`pill ${tone}`}>{l}</span></li>
+        );
+      })}</ul>
+      {checks.length > shown.length && <p className="small muted" style={{ margin: "6px 0 0" }}>{checks.length - shown.length} more checks are healthy or not yet connected.</p>}
+    </section>
+  );
+}
+
+async function Marketplace({ staff }: { staff: Staff }) {
+  const m = await marketplace(staff);
+  const listings = m.businesses === null ? null : (m.businesses ?? 0) + (m.churches ?? 0) + (m.mosques ?? 0);
+  return (
+    <section className="panel" aria-labelledby="mk-h">
+      <div className="panel-h"><h2 id="mk-h">Marketplace overview</h2><span className="small muted" style={{ marginLeft: "auto" }}>Current snapshot</span></div>
+      <div className="figs">
+        {listings !== null && <a href="/manage/directory/"><Icon name="book" size={22} /><span><span className="v">{listings.toLocaleString("en-US")}</span><span className="l">Published listings</span><span className="s">{m.businesses} businesses · {m.churches} churches · {m.mosques} mosques</span></span></a>}
+        {m.jobs !== null && <a href="/manage/jobs/?pub=live"><Icon name="briefcase" size={22} /><span><span className="v">{m.jobs}</span><span className="l">Active jobs</span><span className="s">Live and not expired</span></span></a>}
+        {m.bookings && <a href="/manage/m/gigs/"><Icon name="calendar-check" size={22} /><span><span className="v">—</span><span className="l">Open bookings</span><span className="s">Not connected: bookings still run on WordPress</span></span></a>}
+        {m.events !== null && <a href="/manage/events/"><Icon name="calendar" size={22} /><span><span className="v">{m.events}</span><span className="l">Upcoming events</span><span className="s">Published, starting from now</span></span></a>}
+      </div>
+    </section>
+  );
+}
+
+async function SupportCommunity({ staff }: { staff: Staff }) {
+  const s = await supportSummary(staff);
+  return (
+    <section className="panel" aria-labelledby="sc-h">
+      <div className="panel-h"><h2 id="sc-h">Support &amp; community</h2><span className="small muted" style={{ marginLeft: "auto" }}>Current</span></div>
+      <div className="figs">
+        {s.tickets !== null && <a href="/manage/support/"><Icon name="headset" size={22} /><span><span className="v">{s.tickets}</span><span className="l">Open tickets</span><span className="s">{s.tickets_overdue ? `${s.tickets_overdue} past commitment` : "None past commitment"}</span></span></a>}
+        {s.reports !== null && <a href="/manage/community/?tab=reports"><Icon name="chat" size={22} /><span><span className="v">{s.reports}</span><span className="l">Reports to review</span><span className="s">{s.reports_old ? `${s.reports_old} older than 48 h` : "None older than 48 h"}</span></span></a>}
+        {s.appeals !== null && <a href="/manage/community/?tab=appeals"><Icon name="shield" size={22} /><span><span className="v">{s.appeals}</span><span className="l">Open appeals</span><span className="s">Counted apart from reports</span></span></a>}
+      </div>
+    </section>
   );
 }

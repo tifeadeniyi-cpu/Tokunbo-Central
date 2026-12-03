@@ -6,23 +6,23 @@ import type { Cap } from "@/lib/admin/permissions";
  * planned = the data or provider isn't on the new app yet (the page says what's needed).
  * MORE holds workspaces that keep their routes but aren't in the sidebar; they're linked from related pages.
  */
-export type NavItem = { key: string; label: string; href: string; cap: Cap; status: "live" | "partial" | "planned"; icon: string };
+export type NavItem = { key: string; label: string; href: string; cap: Cap; status: "live" | "partial" | "planned"; icon: string; short?: string };
 export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   { label: "Operations", items: [
     { key: "dashboard", label: "Dashboard", href: "/manage/", cap: "portal.view", status: "live", icon: "home" },
-    { key: "inbox", label: "Approval Inbox", href: "/manage/inbox/", cap: "queue.review", status: "live", icon: "inbox" },
+    { key: "inbox", short: "Approvals", label: "Approval Inbox", href: "/manage/inbox/", cap: "queue.review", status: "live", icon: "inbox" },
     { key: "members", label: "Members", href: "/manage/members/", cap: "members.view", status: "live", icon: "users" },
     { key: "community", label: "Community", href: "/manage/community/", cap: "community.moderate", status: "live", icon: "chat" },
     { key: "support", label: "Support", href: "/manage/support/", cap: "support.handle", status: "live", icon: "headset" },
   ] },
   { label: "Manage", items: [
-    { key: "content", label: "Content & Media", href: "/manage/content/", cap: "content.edit", status: "live", icon: "file" },
+    { key: "content", short: "Content", label: "Content & Media", href: "/manage/content/", cap: "content.edit", status: "live", icon: "file" },
     { key: "directory", label: "Directory", href: "/manage/directory/", cap: "directory.manage", status: "live", icon: "book" },
-    { key: "jobs", label: "Jobs & Careers", href: "/manage/jobs/", cap: "jobs.view", status: "partial", icon: "briefcase" },
-    { key: "gigs", label: "Gigs & Bookings", href: "/manage/m/gigs/", cap: "directory.manage", status: "planned", icon: "calendar-check" },
-    { key: "events", label: "Events & Tickets", href: "/manage/events/", cap: "directory.manage", status: "partial", icon: "calendar" },
+    { key: "jobs", short: "Jobs", label: "Jobs & Careers", href: "/manage/jobs/", cap: "jobs.view", status: "partial", icon: "briefcase" },
+    { key: "gigs", short: "Gigs", label: "Gigs & Bookings", href: "/manage/m/gigs/", cap: "directory.manage", status: "planned", icon: "calendar-check" },
+    { key: "events", short: "Events", label: "Events & Tickets", href: "/manage/events/", cap: "directory.manage", status: "partial", icon: "calendar" },
     { key: "artists", label: "Artists", href: "/manage/m/artists/", cap: "directory.manage", status: "planned", icon: "mic" },
   ] },
   { label: "Growth", items: [
@@ -30,7 +30,7 @@ export const NAV: NavGroup[] = [
     { key: "tokens", label: "Recognition & Tokens", href: "/manage/tokens/", cap: "tokens.view", status: "partial", icon: "star" },
   ] },
   { label: "Insights", items: [
-    { key: "finance", label: "Finance & Reports", href: "/manage/finance/", cap: "finance.view", status: "partial", icon: "chart" },
+    { key: "finance", short: "Finance", label: "Finance & Reports", href: "/manage/finance/", cap: "finance.view", status: "partial", icon: "chart" },
     { key: "icount", label: "iCount", href: "/manage/icount/", cap: "icount.view", status: "partial", icon: "layers" },
     { key: "settings", label: "Settings", href: "/manage/settings/", cap: "portal.view", status: "live", icon: "gear" },
   ] },
@@ -45,6 +45,9 @@ export const MORE: NavItem[] = [
   { key: "resources", label: "Resources, Travel & Data", href: "/manage/m/resources/", cap: "content.edit", status: "planned", icon: "globe" },
   { key: "analytics", label: "Analytics & Reports", href: "/manage/m/analytics/", cap: "finance.view", status: "planned", icon: "chart" },
 ];
+
+/** The compact rail, in the order of the approved dashboard design. Everything else stays one click away under More. */
+export const RAIL_KEYS = ["dashboard", "inbox", "members", "community", "support", "content", "directory", "jobs", "gigs", "events", "finance", "settings"];
 
 export const ALL_ITEMS: NavItem[] = [...NAV.flatMap((g) => g.items), ...MORE];
 
@@ -67,3 +70,10 @@ export const PLANNED: Record<string, { title: string; summary: string; tabs: str
   analytics: { title: "Analytics & Reports", summary: "Acquisition, engagement, marketplace and revenue reporting with documented definitions.", tabs: ["Acquisition", "Engagement", "Marketplace", "Revenue", "Operations", "Saved reports"],
     needs: ["Site visits are in Google Analytics 4 (Snippet 113); reading them here needs a GA4 service account.", "WordPress's own daily visit counters (tc_visits, 37 days) can be shown once the data window is long enough to be meaningful."], source: "GA4, tables tc_visits, tc_author_daily" },
 };
+
+export const RAIL: NavItem[] = RAIL_KEYS.map((k) => ALL_ITEMS.find((i) => i.key === k)!);
+/** Every other destination, grouped as before, for the More menu. */
+export const MORE_GROUPS: NavGroup[] = [
+  ...NAV.map((g) => ({ label: g.label, items: g.items.filter((i) => !RAIL_KEYS.includes(i.key)) })).filter((g) => g.items.length),
+  { label: "More workspaces", items: MORE },
+];
