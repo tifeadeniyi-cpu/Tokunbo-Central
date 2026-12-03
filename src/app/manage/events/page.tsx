@@ -61,7 +61,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<S
 
       <div className={panel && !expanded ? "split" : ""}>
         {!expanded && (
-          <section className="panel">
+          <section className="panel" data-autoopen>
             <nav className="tabs" aria-label="Events sections">
               {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "events" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
             </nav>

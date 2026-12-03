@@ -102,7 +102,7 @@ export async function Listings({ dir, sp, staff }: { dir: Dir; sp: SP; staff: St
           ))}</tbody>
         </table></div>
       )}
-      <div className="pager"><span>Page {page} · {shown.length} shown</span>
+      <div className="pager"><span>Showing {shown.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + shown.length}</span>
         {page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}
         {rows.length > PER && <a className="btn-a sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}
       </div>

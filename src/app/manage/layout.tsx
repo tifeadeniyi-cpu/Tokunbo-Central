@@ -1,7 +1,7 @@
 import "./admin.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LOGO } from "@/lib/menu";
+import { EMBLEM } from "@/components/admin/brand";
 import { getStaff, PRESETS } from "@/lib/admin/permissions";
 import { RAIL, MORE_GROUPS } from "@/lib/admin/nav";
 import { queueCounts, QUEUE_TYPES, type QueueType } from "@/lib/admin/queue";
@@ -41,7 +41,7 @@ export default async function ManageLayout({ children }: { children: React.React
       <aside className="adm-side" aria-label="Admin navigation">
         <a href="/manage/" className="adm-brand" aria-label="Tokunbo Central admin dashboard">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LOGO} alt="" width={480} height={205} />
+          <span className="adm-mark"><img src={EMBLEM} alt="" width={40} height={40} /></span>
         </a>
         <nav className="adm-nav" aria-label="Main">
           <ul>

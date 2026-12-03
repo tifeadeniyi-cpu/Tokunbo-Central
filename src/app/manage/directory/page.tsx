@@ -63,7 +63,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       <div className={panel && !expanded ? "split" : ""}>
         {!expanded && (
           <div className="grid" style={{ gap: 20, alignContent: "start" }}>
-            <section className="panel">
+            <section className="panel" data-autoopen>
               <nav className="tabs" aria-label="Directory sections">
                 {TABS.map(([key, l]) => <a key={key} href={link(BASE, {}, { tab: key === "businesses" ? undefined : key })} aria-current={tab === key ? "page" : undefined}>{l}{badge[key] ? <b>{badge[key]}</b> : null}</a>)}
               </nav>

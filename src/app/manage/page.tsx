@@ -36,10 +36,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div>
           <h1>Dashboard</h1>
           <p>Your daily operations, at a glance.</p>
-          <span className="meta">Period figures: {p.label} · {p.tz.replace("_", " ")} time · Refreshed {zonedLabel(refreshed, p.tz)} · <a href={here}>Refresh</a></span>
+          <span className="meta">{p.label} · {p.tz.replace("_", " ")} · refreshed {zonedLabel(refreshed, p.tz)} · <a href={here}>Refresh</a></span>
         </div>
         <div className="actions">
-          <form method="get" className="dash-range" aria-label="Reporting period">
+          <form method="get" className="dash-range" aria-label="Reporting period" data-auto>
             {sp.work && <input type="hidden" name="work" value={sp.work} />}
             <select name="p" defaultValue={p.preset} aria-label="Date range">
               {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -148,21 +148,21 @@ async function Summary({ staff, p, types }: { staff: Staff; p: Period; types: Qu
         <a className="mcard" href={link("/manage/members/", {}, { seen, sort: "seen" })}>
           <Icon name="users" size={28} />
           <span className="v">{s.active.toLocaleString("en-US")}</span><span className="l">Active members</span>
-          <span className="s">Distinct members signed in on the new site · {p.label}</span>
+          <span className="s clamp1" title={`Distinct members signed in on the new site · ${p.label}`}>Signed in on the new site · {p.label}</span>
         </a>
       )}
       {s.approvals && (
         <a className="mcard" href="/manage/inbox/">
           <Icon name="check" size={28} />
           <span className="v">{s.approvals.open}</span><span className="l">Pending approvals</span>
-          <span className="s">Current backlog · {s.approvals.overdue} overdue · {s.approvals.mine} assigned to you</span>
+          <span className="s clamp1" title="Current backlog across the Approval Inbox">{s.approvals.overdue} overdue · {s.approvals.mine} assigned to you</span>
         </a>
       )}
       {s.delivery && (
         <a className="mcard" href="/manage/finance/?tab=unfulfilled">
           <Icon name="box" size={28} />
           <span className="v">{s.delivery.payments + s.delivery.orders}</span><span className="l">Paid, awaiting delivery</span>
-          <span className="s">Current · paid orders not yet delivered ({s.delivery.payments} payments, {s.delivery.orders} promotion orders) · refunded excluded</span>
+          <span className="s clamp1" title={`Current: paid orders not yet delivered (${s.delivery.payments} payments, ${s.delivery.orders} promotion orders). Refunded orders excluded.`}>{s.delivery.payments} payments · {s.delivery.orders} promotion orders</span>
         </a>
       )}
     </section>
@@ -184,8 +184,11 @@ function dueText(c: BoardCard) {
 }
 
 async function Priorities({ staff, types, sp, p }: { staff: Staff; types: QueueType[]; sp: SP; p: Period }) {
-  const mine = sp.work !== "all";
-  const b = await board(staff, types, mine);
+  // My work by default; when nothing is assigned to this person, show all teams so the board isn't empty.
+  let mine = sp.work !== "all";
+  let b = await board(staff, types, mine);
+  const fellBack = mine && !sp.work && COLS.every(([k]) => b.columns[k].total === 0);
+  if (fellBack) { mine = false; b = await board(staff, types, false); }
   const keep = { ...periodParams(p), work: sp.work };
   const firstWithWork = COLS.find(([k]) => b.columns[k].total > 0)?.[0] ?? "review";
   const col = sp.col && ["review", "progress", "overdue"].includes(sp.col) ? sp.col : b.columns.overdue.total ? "overdue" : firstWithWork;
@@ -196,6 +199,7 @@ async function Priorities({ staff, types, sp, p }: { staff: Staff; types: QueueT
         <a href={link(BASE, keep, { work: undefined, col: undefined })} aria-current={mine ? "page" : undefined}>My work</a>
         <a href={link(BASE, keep, { work: "all", col: undefined })} aria-current={!mine ? "page" : undefined}>All teams</a>
       </nav>
+      {fellBack && <p className="small muted" style={{ margin: "-4px 0 10px" }}>Nothing is assigned to you, so this shows all teams.</p>}
       <nav className="seg colpick" aria-label="Board column">
         {COLS.map(([k, l]) => <a key={k} href={link(BASE, keep, { col: k })} aria-current={col === k ? "page" : undefined}>{l} ({b.columns[k].total})</a>)}
       </nav>
@@ -206,29 +210,26 @@ async function Priorities({ staff, types, sp, p }: { staff: Staff; types: QueueT
             <div key={k} className={`bcol ${k}`} role="region" aria-label={`${l}, ${c.total}`}>
               <h3><Icon name={ic} size={18} /> {l} ({c.total})</h3>
               {c.cards.length === 0 ? <p className="none">{k === "overdue" ? "Nothing is overdue." : k === "progress" ? (mine ? "Nothing assigned to you is in progress." : "Nothing is in progress.") : mine ? "Nothing assigned to you is waiting for review." : "Nothing is waiting for review."}</p>
-                : c.cards.map((x) => {
+                : c.cards.slice(0, 2).map((x) => {
                   const d = dueText(x);
                   return (
                     <a key={x.key} className="bcard" href={x.href}>
-                      <b>{x.title}</b>
-                      <span className="src"><Icon name="layers" size={14} /><span>{x.source} · {x.ref}</span></span>
+                      <b className="clamp1" title={x.title}>{x.title}</b>
+                      <span className="src"><Icon name="layers" size={14} /><span className="clamp1" title={`${x.source} · ${x.ref} · ${x.status}`}>{x.source} · {x.status}</span><span className={`pill ${d.tone}`} title={d.title}>{d.text}</span></span>
                       <span className="row">
-                        <span className={`pill ${d.tone}`} title={d.title}>{d.text}</span>
-                        <span className="pill muted">{x.status}</span>
-                      </span>
-                      <span className="row" style={{ marginTop: 8 }}>
                         {x.assignee ? <><span className="avatar sm" aria-hidden="true">{initials(x.assignee)}</span> {x.assignee}</> : <span className="muted">Unassigned</span>}
-                        <span className="go" aria-hidden="true">Open →</span>
+                        <span className="go" aria-hidden="true">→</span>
                       </span>
                     </a>
                   );
                 })}
-              {c.total > c.cards.length && <a className="more" href={k === "overdue" ? "/manage/inbox/?tab=overdue" : mine ? "/manage/inbox/?tab=mine" : "/manage/inbox/"}>{c.total - c.cards.length} more →</a>}
+              {c.total > Math.min(2, c.cards.length) && <a className="more" href={k === "overdue" ? "/manage/inbox/?tab=overdue" : mine ? "/manage/inbox/?tab=mine" : "/manage/inbox/"}>{c.total - Math.min(2, c.cards.length)} more →</a>}
             </div>
           );
         })}
       </div>
-      <p className="small muted" style={{ margin: "10px 0 0" }}>From: {b.sources.join(", ")}. Not yet included: {b.missing.join("; ")}. Cards open the source record; decisions are made there, so the board can&apos;t skip a review step. Business-day commitments follow the deadlines set in Settings.</p>
+      <details className="note" style={{ marginTop: 10 }}><summary><span className="info-tip" aria-hidden="true">i</span> Where this work comes from</summary>
+        <p className="small muted" style={{ margin: 0 }}>From: {b.sources.join(", ")}. Not yet included: {b.missing.join("; ")}. Cards open the source record; decisions are made there, so the board can&apos;t skip a review step. Business-day commitments follow the deadlines set in Settings.</p></details>
     </section>
   );
 }
@@ -255,7 +256,7 @@ async function Schedule({ tz }: { tz: string }) {
           );
         })}</ul>
       )}
-      <p className="small muted" style={{ margin: "8px 0 0" }}>Times in {tz.replace("_", " ")}. Only confirmed publications are marked Scheduled. Campaigns and newsletters aren&apos;t scheduled from the new app yet.</p>
+      <p className="small muted" style={{ margin: "8px 0 0" }} title="Only confirmed publications are marked Scheduled. Campaigns and newsletters aren't scheduled from the new app yet.">Times in {tz.replace("_", " ")}</p>
     </section>
   );
 }
@@ -264,7 +265,7 @@ const CHECK: Record<Check["status"], [string, string, string]> = { failing: ["Fa
 
 async function Attention({ staff, tz }: { staff: Staff; tz: string }) {
   const checks = await attention(staff);
-  const shown = checks.slice(0, 7);
+  const shown = checks.slice(0, 4);
   return (
     <section className="panel" aria-labelledby="att-h">
       <div className="panel-h"><h2 id="att-h">Platform attention</h2>{can(staff, "settings.system") && <a href="/manage/settings/?tab=health">System health →</a>}</div>
@@ -272,11 +273,11 @@ async function Attention({ staff, tz }: { staff: Staff; tz: string }) {
         const [l, tone, ic] = CHECK[c.status];
         return (
           <li key={c.key}><Icon name={ic} size={18} />
-            <span><a href={c.href}><b>{c.system}</b></a><span>{c.condition} · {c.team} · checked {zonedLabel(c.checked, tz)}</span></span>
+            <span><a href={c.href}><b>{c.system}</b></a><span className="clamp1" title={`${c.condition} · ${c.team} · checked ${zonedLabel(c.checked, tz)}`}>{c.condition}</span></span>
             <span className={`pill ${tone}`}>{l}</span></li>
         );
       })}</ul>
-      {checks.length > shown.length && <p className="small muted" style={{ margin: "6px 0 0" }}>{checks.length - shown.length} more checks are healthy or not yet connected.</p>}
+      {checks.length > shown.length && <p className="small muted" style={{ margin: "6px 0 0" }}>{checks.length - shown.length} more checks in System health.</p>}
     </section>
   );
 }
@@ -288,10 +289,10 @@ async function Marketplace({ staff }: { staff: Staff }) {
     <section className="panel" aria-labelledby="mk-h">
       <div className="panel-h"><h2 id="mk-h">Marketplace overview</h2><span className="small muted" style={{ marginLeft: "auto" }}>Current snapshot</span></div>
       <div className="figs">
-        {listings !== null && <a href="/manage/directory/"><Icon name="book" size={22} /><span><span className="v">{listings.toLocaleString("en-US")}</span><span className="l">Published listings</span><span className="s">{m.businesses} businesses · {m.churches} churches · {m.mosques} mosques</span></span></a>}
-        {m.jobs !== null && <a href="/manage/jobs/?pub=live"><Icon name="briefcase" size={22} /><span><span className="v">{m.jobs}</span><span className="l">Active jobs</span><span className="s">Live and not expired</span></span></a>}
-        {m.bookings && <a href="/manage/m/gigs/"><Icon name="calendar-check" size={22} /><span><span className="v">—</span><span className="l">Open bookings</span><span className="s">Not connected: bookings still run on WordPress</span></span></a>}
-        {m.events !== null && <a href="/manage/events/"><Icon name="calendar" size={22} /><span><span className="v">{m.events}</span><span className="l">Upcoming events</span><span className="s">Published, starting from now</span></span></a>}
+        {listings !== null && <a href="/manage/directory/"><Icon name="book" size={22} /><span><span className="v">{listings.toLocaleString("en-US")}</span><span className="l">Published listings</span><span className="s clamp1">{m.businesses} businesses · {m.churches} churches · {m.mosques} mosques</span></span></a>}
+        {m.jobs !== null && <a href="/manage/jobs/?pub=live"><Icon name="briefcase" size={22} /><span><span className="v">{m.jobs}</span><span className="l">Active jobs</span><span className="s clamp1">Live and not expired</span></span></a>}
+        {m.bookings && <a href="/manage/m/gigs/"><Icon name="calendar-check" size={22} /><span><span className="v">—</span><span className="l">Open bookings</span><span className="s clamp1">Not connected: bookings still run on WordPress</span></span></a>}
+        {m.events !== null && <a href="/manage/events/"><Icon name="calendar" size={22} /><span><span className="v">{m.events}</span><span className="l">Upcoming events</span><span className="s clamp1">Published, starting from now</span></span></a>}
       </div>
     </section>
   );
@@ -303,9 +304,9 @@ async function SupportCommunity({ staff }: { staff: Staff }) {
     <section className="panel" aria-labelledby="sc-h">
       <div className="panel-h"><h2 id="sc-h">Support &amp; community</h2><span className="small muted" style={{ marginLeft: "auto" }}>Current</span></div>
       <div className="figs">
-        {s.tickets !== null && <a href="/manage/support/"><Icon name="headset" size={22} /><span><span className="v">{s.tickets}</span><span className="l">Open tickets</span><span className="s">{s.tickets_overdue ? `${s.tickets_overdue} past commitment` : "None past commitment"}</span></span></a>}
-        {s.reports !== null && <a href="/manage/community/?tab=reports"><Icon name="chat" size={22} /><span><span className="v">{s.reports}</span><span className="l">Reports to review</span><span className="s">{s.reports_old ? `${s.reports_old} older than 48 h` : "None older than 48 h"}</span></span></a>}
-        {s.appeals !== null && <a href="/manage/community/?tab=appeals"><Icon name="shield" size={22} /><span><span className="v">{s.appeals}</span><span className="l">Open appeals</span><span className="s">Counted apart from reports</span></span></a>}
+        {s.tickets !== null && <a href="/manage/support/"><Icon name="headset" size={22} /><span><span className="v">{s.tickets}</span><span className="l">Open tickets</span><span className="s clamp1">{s.tickets_overdue ? `${s.tickets_overdue} past commitment` : "None past commitment"}</span></span></a>}
+        {s.reports !== null && <a href="/manage/community/?tab=reports"><Icon name="chat" size={22} /><span><span className="v">{s.reports}</span><span className="l">Reports to review</span><span className="s clamp1">{s.reports_old ? `${s.reports_old} older than 48 h` : "None older than 48 h"}</span></span></a>}
+        {s.appeals !== null && <a href="/manage/community/?tab=appeals"><Icon name="shield" size={22} /><span><span className="v">{s.appeals}</span><span className="l">Open appeals</span><span className="s clamp1">Counted apart from reports</span></span></a>}
       </div>
     </section>
   );

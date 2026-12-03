@@ -50,7 +50,7 @@ export async function Reviews({ sp }: { sp: SP }) {
           ))}</tbody>
         </table></div>
       )}
-      <div className="pager"><span>Page {page}</span>
+      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>
         {page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}
         {rows.length > PER && <a className="btn-a sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}
       </div>
@@ -138,7 +138,7 @@ export async function Corrections({ sp }: { sp: SP }) {
           ))}</tbody>
         </table></div>
       )}
-      <div className="pager"><span>Page {page}</span>
+      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>
         {page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}
         {rows.length > PER && <a className="btn-a sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}
       </div>

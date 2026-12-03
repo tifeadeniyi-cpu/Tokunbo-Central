@@ -426,3 +426,53 @@ form.filters[method="get"] > button { justify-self: start; }
 .dash-range:has(option[value="custom"]:checked) input[type="date"] { display: block; }
 .attn li > svg { margin-top: 2px; color: var(--a-primary); }
 .adm-side { z-index: 30; }
+
+/* ---- Design fidelity pass (Dec 2026): closer to the approved page designs ---- */
+.adm-side .adm-brand { display: flex; justify-content: center; padding: 16px 12px 12px; }
+.adm-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: #FBF8F0; box-shadow: 0 1px 0 rgba(0,0,0,.15); }
+.adm-mark img { width: 42px; height: 42px; filter: none; display: block; }
+
+/* Filters sit on one line like the designs: search grows, selects size to their labels. With JavaScript on,
+   choosing a value applies it straight away, so the Apply button is hidden (it stays for no-JS use). */
+form.filters[method="get"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+form.filters[method="get"] > input[type="search"] { flex: 1 1 240px; grid-column: auto; min-width: 200px; }
+form.filters[method="get"] > select, form.filters[method="get"] > input:not([type="search"]):not([type="hidden"]):not([type="checkbox"]) { flex: 0 1 auto; width: auto; max-width: 220px; min-width: 0; padding: 7px 10px; }
+form.filters[method="get"] > label.check { flex: none; }
+html.adm-js form.filters[method="get"] > button.btn-a.ghost:not([name]):not(.more-f) { display: none; }
+
+/* Summary cards: label, value and a one-line definition (full definition on hover/focus via the title). */
+.kpi { padding: 16px 18px; gap: 12px; align-items: center; }
+.kpi .ico { width: 42px; height: 42px; }
+.kpi .val { font-size: 1.75rem; }
+.kpi .sub { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.kpi:hover .sub, .kpi:focus-visible .sub { -webkit-line-clamp: 3; }
+
+/* One-line secondary text in dense lists; the full text shows on hover. */
+.clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--a-border); color: var(--a-muted); font-size: .7rem; font-weight: 700; cursor: help; vertical-align: middle; }
+details.note > summary { cursor: pointer; list-style: none; font-size: .8rem; color: var(--a-muted); }
+details.note > summary::-webkit-details-marker { display: none; }
+details.note[open] > summary { margin-bottom: 4px; }
+html.adm-js form[data-auto] > button.btn-a.ghost { display: none; }
+.dash-head .meta { font-size: .8rem; }
+.mcard .s.clamp1, .figs .s.clamp1 { display: -webkit-box; }
+.attn li > span:not(.pill) > span.clamp1 { display: -webkit-box; }
+.bcard .src { align-items: center; }
+.bcard .src .clamp1 { flex: 1; min-width: 0; }
+.bcard .src .pill { flex: none; }
+.bcard .row { font-size: .8rem; }
+/* Denser tables, closer to the designs' row height */
+.tbl td { padding-top: 9px; padding-bottom: 9px; }
+.tbl .sub { font-size: .8rem; }
+/* Secondary filters fold behind "More filters" once JS is running */
+html.adm-js form.filters[method="get"].folded > .fold { display: none; }
+form.filters .more-f { white-space: nowrap; }
+.split .tbl td .sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+html.adm-js form.filters[method="get"] > details.more:not([open]) { flex: 0 0 auto; align-self: center; }
+@media (max-width: 480px) {
+  .grid.g4:has(> .kpi) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .g4 > .kpi { padding: 12px; }
+  .g4 > .kpi .ico, .g4 > .kpi .sub { display: none; }
+  .g4 > .kpi .val { font-size: 1.5rem; }
+}

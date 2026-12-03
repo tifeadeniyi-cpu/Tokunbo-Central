@@ -47,7 +47,7 @@ export default async function Community({ searchParams }: { searchParams: Promis
         <a className="panel kpi" href={link(BASE, {}, { tab: "appeals" })}><span className="ico"><Icon name="shield" /></span><span><span className="lbl">Open appeals</span><span className="val">{stats!.appeals}</span><span className="sub">Decided by a second moderator</span></span></a>
       </section>
       <div className={sp.new || (sp.open && tab === "reports") || (sp.edit && tab === "categories") ? "split" : ""}>
-        <section className="panel">
+        <section className="panel" data-autoopen>
           <nav className="tabs">{[["topics", "Discussions"], ["reports", "Reports"], ["categories", "Categories"], ["appeals", "Appeals"], ["posts", "Posts & replies"], ["rules", "Rules"]].map(([k, l]) => (
             <a key={k} href={link(BASE, {}, { tab: k === "topics" ? undefined : k })} aria-current={tab === k ? "page" : undefined}>{l}</a>))}</nav>
           {tab === "posts" && <Posts q={q} like={like} status={sp.status} page={page} sp={sp} here={here} />}
@@ -105,7 +105,7 @@ async function Posts({ q, like, status, page, sp, here }: { q: string; like: str
             </tr>
           ))}</tbody></table></div>
       )}
-      <div className="pager"><span>Page {page}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/community/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/community/", sp, { page: String(page + 1) })}>Next</a>}</div>
+      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/community/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/community/", sp, { page: String(page + 1) })}>Next</a>}</div>
     </>
   );
 }
@@ -141,7 +141,7 @@ async function Topics({ q, like, status, page, sp, here, forums }: { q: string; 
             </td>
           </tr>
         ))}</tbody></table></div>
-      <div className="pager"><span>Page {page}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/community/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/community/", sp, { page: String(page + 1) })}>Next</a>}</div>
+      <div className="pager"><span>Showing {rows.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(rows.length, PER)}</span>{page > 1 && <a className="btn-a ghost sm" href={link("/manage/community/", sp, { page: String(page - 1) })}>Previous</a>}{rows.length > PER && <a className="btn-a wine sm" href={link("/manage/community/", sp, { page: String(page + 1) })}>Next</a>}</div>
     </>
   );
 }

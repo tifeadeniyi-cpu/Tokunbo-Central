@@ -73,7 +73,7 @@ export async function Plans({ sp, staff }: { sp: SP; staff: Staff }) {
           ))}</tbody>
         </table></div>
       ) : <p className="muted small">No ledger entries yet.</p>}
-      <div className="pager"><span>Page {page}</span>
+      <div className="pager"><span>Showing {ledger.length ? (page - 1) * PER + 1 : 0}–{(page - 1) * PER + Math.min(ledger.length, PER)}</span>
         {page > 1 && <a className="btn-a ghost sm" href={link(BASE, sp, { page: String(page - 1) })}>Previous</a>}
         {ledger.length > PER && <a className="btn-a sm" href={link(BASE, sp, { page: String(page + 1) })}>Next</a>}
       </div>
