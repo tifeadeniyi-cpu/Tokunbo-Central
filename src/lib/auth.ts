@@ -33,6 +33,22 @@ export const auth = betterAuth({
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   rateLimit: { enabled: true, window: 60, max: 30, customRules: { "/sign-in/email": { window: 60, max: 5 } } },
   advanced: { cookiePrefix: "tc" },
+  databaseHooks: {
+    session: {
+      create: {
+        // A member suspended in the admin portal can't start a new session. Fails open if the table doesn't exist yet.
+        before: async (session) => {
+          try {
+            const r = await pool.query(`select 1 from admin_member_restrictions where user_id = $1 and scope = 'account'
+              and lifted_at is null and starts_at <= now() and (ends_at is null or ends_at > now()) limit 1`, [session.userId]);
+            if (r.rowCount) return false;
+          } catch {
+            // admin_member_restrictions missing (migration not run yet): allow sign-in.
+          }
+        },
+      },
+    },
+  },
   plugins: [nextCookies()],
 });
 
