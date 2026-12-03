@@ -53,6 +53,8 @@ const P: Record<string, string> = {
   paperclip: "M21 11 12 20a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8",
   history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
   refresh: "M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5",
+  pulse: "M3 12h4l3-8 4 16 3-8h4",
 };
 
 export function Icon({ name, size = 20, className }: { name: string; size?: number; className?: string }) {

@@ -61,6 +61,20 @@ export const getStaff = cache(async (): Promise<Staff | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   const u = session.user as { id: string; name: string; email: string; role?: string };
+  const sid = (session.session as { id: string }).id;
+  // Deactivation and the optional inactivity timeout (Settings → Team & Security), checked on every request.
+  try {
+    const [g] = (await sql`select (select state from admin_staff_status where user_id = ${u.id}) state,
+      (select (value #>> '{}')::int from admin_settings where key = 'admin_idle_minutes') idle,
+      (select extract(epoch from now() - last_seen)::int from admin_activity where session_id = ${sid}) idle_for`) as { state: string | null; idle: number | null; idle_for: number | null }[];
+    if (g?.state === "deactivated") return { id: u.id, name: u.name, email: u.email, wpRole: u.role ?? "", presets: [], caps: new Set<Cap>() };
+    if (g?.idle && g.idle > 0 && g.idle_for != null && g.idle_for > g.idle * 60) {
+      await sql`delete from session where id = ${sid}`;
+      await sql`delete from admin_activity where session_id = ${sid}`;
+      return null;
+    }
+    if (g?.idle_for == null || g.idle_for > 60) await sql`insert into admin_activity (session_id, user_id) values (${sid}, ${u.id}) on conflict (session_id) do update set last_seen = now()`;
+  } catch { /* tables missing before db/230: no deactivation or timeout to apply */ }
   const granted = (await sql`select preset from admin_staff_roles where user_id = ${u.id}
     and (expires_at is null or expires_at > now())`) as { preset: Preset }[];
   const presets = [...new Set([...(WP_ROLE_PRESETS[u.role ?? ""] ?? []), ...granted.map((g) => g.preset).filter((p) => p in PRESETS)])];
