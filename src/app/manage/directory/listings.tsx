@@ -63,29 +63,31 @@ export async function Listings({ dir, sp, staff }: { dir: Dir; sp: SP; staff: St
         <input type="search" name="q" defaultValue={q} placeholder="Search name, owner, location or keyword" aria-label="Search listings" />
         <select name="pub" defaultValue={f.pub} aria-label="Publication status"><option value="">Any publication</option>{PUBLICATION.map((p) => <option key={p} value={p}>{PUB_LABEL[p][0]}</option>)}</select>
         <select name="country" defaultValue={f.country} aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c.country} value={c.country}>{c.country} ({c.n})</option>)}</select>
-        <input name="city" defaultValue={f.city} placeholder="City or region" aria-label="City or region" style={{ maxWidth: 150 }} />
-        <select name="cat" defaultValue={f.cat} aria-label="Category"><option value="">All categories</option>{cats.map((c) => <option key={c.category} value={c.category}>{c.category} ({c.n})</option>)}</select>
-        <select name="own" defaultValue={f.own} aria-label="Ownership"><option value="">Any ownership</option>{Object.entries(OWN_LABEL).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
         <select name="ver" defaultValue={f.ver} aria-label="Verification"><option value="">Any verification</option>{Object.entries(VER_LABEL).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
-        {dir === "business" && <select name="plan" defaultValue={f.plan} aria-label="Plan"><option value="">Any plan</option>{Object.entries(PLAN_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
-        <select name="updated" defaultValue={f.updated || ""} aria-label="Last updated"><option value="">Updated any time</option><option value="30">Updated in 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option></select>
-        <select name="sort" defaultValue={sort} aria-label="Sort">{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="btn-a ghost">Apply</button>
         {filtered && <a className="btn-a ghost" href={link(BASE, { tab: TAB_OF[dir] })}>Clear</a>}
+        <details className="more" open={Boolean(f.city || f.cat || f.own || f.plan || f.updated || sp.sort)}><summary>More filters</summary><div>
+          <input name="city" defaultValue={f.city} placeholder="City or region" aria-label="City or region" />
+          <select name="cat" defaultValue={f.cat} aria-label="Category"><option value="">All categories</option>{cats.map((c) => <option key={c.category} value={c.category}>{c.category} ({c.n})</option>)}</select>
+          <select name="own" defaultValue={f.own} aria-label="Ownership"><option value="">Any ownership</option>{Object.entries(OWN_LABEL).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
+          {dir === "business" && <select name="plan" defaultValue={f.plan} aria-label="Plan"><option value="">Any plan</option>{Object.entries(PLAN_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+          <select name="updated" defaultValue={f.updated || ""} aria-label="Last updated"><option value="">Updated any time</option><option value="30">Updated in 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option></select>
+          <select name="sort" defaultValue={sort} aria-label="Sort">{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        </div></details>
       </form>
       {(f.stale || f.need || f.link) && <p className="small muted">Showing: {f.stale ? `published listings not confirmed in ${fr.contact_days} days` : f.need ? "changes requested, reverification due or broken website" : "broken or unreachable websites"}. <a href={link(BASE, { tab: TAB_OF[dir] })}>Show all</a></p>}
       {shown.length === 0 ? <div className="empty"><b>{filtered ? "No listings match these filters." : `No ${DIR_LABEL[dir].toLowerCase()} listings yet.`}</b>{filtered ? "Try clearing a filter." : "Add one, or import a file."}</div> : (
         <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th>Listing</th><th>Location</th><th>Ownership</th><th>Verification</th><th>{dir === "business" ? "Plan" : "Community info"}</th><th>Publication</th><th>Updated</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Listing</th><th className="wide-only">Location</th><th>Ownership</th><th>Verification</th><th>{dir === "business" ? "Plan" : "Community info"}</th><th>Publication</th><th className="wide-only">Updated</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{shown.map((l) => (
             <tr key={l.wp_id} className={sp.open === String(l.wp_id) ? "sel" : undefined}>
-              <td><a className="ttl" href={link(BASE, sp, { open: String(l.wp_id), ltab: undefined, edit: undefined, new: undefined })} dangerouslySetInnerHTML={{ __html: l.name }} /><span className="sub">{l.category || "No category"}{l.rating ? ` · ★ ${l.rating}` : ""}</span></td>
-              <td className="small">{[l.city, l.country].filter(Boolean).join(", ") || (l.details.online ? "Online" : "—")}</td>
+              <td><a className="ttl" href={link(BASE, sp, { open: String(l.wp_id), ltab: undefined, edit: undefined, new: undefined })} dangerouslySetInnerHTML={{ __html: l.name }} /><span className="sub">{l.category || "No category"}<span className="split-only"> · {[l.city, l.country].filter(Boolean).join(", ") || (l.details.online ? "Online" : "No location")}</span>{l.rating ? ` · ★ ${l.rating}` : ""}</span></td>
+              <td className="small wide-only">{[l.city, l.country].filter(Boolean).join(", ") || (l.details.online ? "Online" : "—")}</td>
               <td><Pill v={OWN_LABEL[l.own]!} />{l.owner_name && <span className="sub">{l.owner_name}</span>}</td>
               <td><Pill v={VER_LABEL[l.ver]!} /></td>
               <td className="small">{dir === "business" ? <>{PLAN_LABEL[l.plan]}{l.featured_until && l.featured_until > new Date().toISOString() && <span className="sub">Featured to {day(l.featured_until)}</span>}</> : (dir === "church" ? l.details.denomination || l.details.service_times : l.details.affiliation || l.details.prayer) || <span className="muted">Not added</span>}</td>
               <td><Pill v={PUB_LABEL[l.pub]} />{l.link === "broken" && <span className="sub t-warn">Website broken</span>}</td>
-              <td className="small">{l.modified_at ? ago(l.modified_at) : "—"}</td>
+              <td className="small wide-only">{l.modified_at ? ago(l.modified_at) : "—"}</td>
               <td><details className="menu"><summary className="btn-a ghost sm" aria-label={`Actions for ${plain(l.name, 60)}`}><Icon name="dots" size={16} /></summary>
                 <div className="menu-pop right">
                   <a href={link(BASE, sp, { edit: String(l.wp_id), open: undefined, new: undefined })}><Icon name="pencil" size={16} /> Edit listing</a>

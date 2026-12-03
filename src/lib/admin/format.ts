@@ -53,3 +53,6 @@ export function phpPairs(s: string): [string, string][] {
   for (let m; (m = re.exec(s ?? "")); ) out.push([m[1]!, m[2] ?? m[3] ?? (m[4] === "1" ? "yes" : "no")]);
   return out;
 }
+
+/** Database timestamps arrive as Date objects; this turns them (or strings) into ISO strings so they sort and compare as text. */
+export const iso = (v: unknown): string | null => (v == null || v === "" ? null : v instanceof Date ? v.toISOString() : String(v));

@@ -110,3 +110,6 @@ export async function queueItem(type: QueueType, id: string) {
   const rows = (await sql.query(`select * from (${BASE}) q where type = $1 and id = $2`, [type, id])) as QueueRow[];
   return rows[0] ?? null;
 }
+
+/** Human labels for queue states, shared by the inbox and the dashboard. */
+export const STATE_LABEL: Record<string, string> = { pending: "Pending", draft: "Draft", open: "Flagged", needs_evidence: "Needs evidence", changes_requested: "Changes requested", in_review: "In review", approved: "Approved", rejected: "Rejected", waiting: "Waiting on submitter" };
