@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { applySafetyDecision } from "@/lib/admin/jobs";
 import { sql } from "@/lib/db";
 import { assertCap, staffUsers, type Cap } from "@/lib/admin/permissions";
 import { audit, addNote } from "@/lib/admin/audit";
@@ -28,6 +29,7 @@ const DECISIONS: Record<QueueType, Record<string, { label: string; needsReason: 
   flag: { approve: { label: "Flag upheld (content stays hidden)", needsReason: false }, reject: { label: "Flag dismissed", needsReason: true }, reopen: { label: "Reopened", needsReason: false } },
   advert: { approve: { label: "Creative approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Order rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
   dirsub: { approve: { label: "Submission approved", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Submission rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
+  job: { approve: { label: "Safety checks passed", needsReason: false }, changes: { label: "Changes requested", needsReason: true }, reject: { label: "Job rejected", needsReason: true }, reopen: { label: "Reopened", needsReason: true } },
 };
 
 /** Who a "message to submitter" goes to, from the record itself. */
@@ -41,6 +43,7 @@ async function submitterOf(type: QueueType, id: string): Promise<{ userId: strin
     advert: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
     dirsub: sql`select null user_id, email, name from service_orders where id = ${id} and email <> ''`,
     listing: Promise.resolve([]),
+    job: sql`select u.id user_id, u.email, u.name from job_safety_reviews s join jobs j on j.id = s.job_id join "user" u on u.id = j.employer_user_id where s.id = ${id}`,
   };
   const rows = (await q[type]) as { user_id: string | null; email: string; name: string }[];
   return rows[0] ? { userId: rows[0].user_id, email: rows[0].email, name: rows[0].name } : null;
@@ -115,6 +118,13 @@ export async function decide(form: FormData) {
     before = f;
     await sql`update moderation_flags set status = ${status}, reviewed_by = ${staff.id}, reviewed_at = now() where id = ${id}`;
     after = { status };
+  } else if (type === "job") {
+    // Same rule as Jobs & Careers: approval passes the hold (and publishes a paid job waiting on review); payment never skips it.
+    const r = await applySafetyDecision(staff, id, decision, reason, false);
+    if (!r.ok) done(form, FALLBACK, r.why, "err");
+    before = r.before;
+    after = r.after;
+    revalidatePath("/manage/jobs/");
   } else if (type === "advert" || type === "dirsub") {
     // Review status only. Payment and fulfillment are separate fields and are not changed here.
     const status = { approve: "approved", changes: "changes_requested", reject: "rejected", reopen: "pending" }[decision]!;

@@ -15,6 +15,7 @@ export const QUEUE_TYPES = {
   flag: { label: "Spam-shield flag", team: "Moderation", cap: "community.moderate" },
   advert: { label: "Advertising order", team: "Campaigns", cap: "comms.manage" },
   dirsub: { label: "Directory submission", team: "Marketplace", cap: "directory.manage" },
+  job: { label: "Job safety review", team: "Marketplace", cap: "jobs.safety" },
 } as const;
 export type QueueType = keyof typeof QUEUE_TYPES;
 export const isQueueType = (t: string): t is QueueType => t in QUEUE_TYPES;
@@ -57,6 +58,13 @@ const BASE = `
         case o.payment_state when 'paid' then ' · paid' when 'checkout_started' then ' · unpaid' else '' end,
       o.name, o.received_at, o.review_status, o.review_status in ('approved','rejected')
     from service_orders o
+    union all
+    select 'job', s.id::text, 'Job: ' || j.title,
+      coalesce(nullif(array_to_string(s.flags, ', '), ''), initcap(s.source)) || case when j.hiring_entity = 'household' then ' · household' else '' end ||
+        case when j.entitlement <> 'none' then ' · paid' else '' end,
+      coalesce(u.name, ''), s.received_at, case s.status when 'open' then 'pending' when 'escalated' then 'in_review' else s.status end,
+      s.status not in ('open','escalated')
+    from job_safety_reviews s join jobs j on j.id = s.job_id left join "user" u on u.id = j.employer_user_id
   )
   select i.*, w.assignee_id, a.name assignee, coalesce(w.priority, 'normal') priority,
     coalesce(w.due_at, case when s.active then admin_due(i.received_at, s.hours) end) due_at,

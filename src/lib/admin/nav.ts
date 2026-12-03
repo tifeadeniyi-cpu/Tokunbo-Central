@@ -20,7 +20,7 @@ export const NAV: NavGroup[] = [
   { label: "Manage", items: [
     { key: "content", label: "Content & Media", href: "/manage/content/", cap: "content.edit", status: "live", icon: "file" },
     { key: "directory", label: "Directory", href: "/manage/directory/", cap: "directory.manage", status: "live", icon: "book" },
-    { key: "jobs", label: "Jobs & Careers", href: "/manage/m/jobs/", cap: "directory.manage", status: "planned", icon: "briefcase" },
+    { key: "jobs", label: "Jobs & Careers", href: "/manage/jobs/", cap: "jobs.view", status: "partial", icon: "briefcase" },
     { key: "gigs", label: "Gigs & Bookings", href: "/manage/m/gigs/", cap: "directory.manage", status: "planned", icon: "calendar-check" },
     { key: "events", label: "Events & Tickets", href: "/manage/events/", cap: "directory.manage", status: "partial", icon: "calendar" },
     { key: "artists", label: "Artists", href: "/manage/m/artists/", cap: "directory.manage", status: "planned", icon: "mic" },
@@ -54,8 +54,6 @@ export const PLANNED: Record<string, { title: string; summary: string; tabs: str
     needs: ["The home page still renders from WordPress (Code Snippet 74 and 43). Its slots become editable here once the migration thread rebuilds it on the new app.", "Sponsored banners (Snippet 51) need the campaigns data moved first so paid placements can reference their order."], source: "WordPress Code Snippets 43, 49, 51, 74" },
   requests: { title: "Service Requests", summary: "Route requests to eligible providers while keeping requester details private.", tabs: ["Open requests", "Provider responses", "Matching rules", "Closed", "Reports"],
     needs: ["No tc_service_req records exist in the WordPress export, and the request form still runs on WordPress (Snippet 73).", "Provider eligibility depends on business tiers (Snippet 33), which haven't moved yet."], source: "post type tc_service_req (0 records)" },
-  jobs: { title: "Jobs & Careers", summary: "Jobs, employers, candidates, posting credits and safety holds.", tabs: ["Jobs", "Employers", "Candidates", "Applications support", "Plans & credits", "Safety holds"],
-    needs: ["Jobs, applications and resumes are still served by WordPress (Snippets 34, 36, 117, 150, 159). The export holds no job or application rows yet.", "Posting-credit ledger lives in WordPress user meta; it needs an import before credits can be adjusted here."], source: "post type tc_application, WordPress user meta" },
   gigs: { title: "Gigs & Bookings", summary: "Seller listings through booking, completion and payout readiness.", tabs: ["Gigs", "Bookings", "Providers", "Cancellations", "Disputes", "Payout readiness"],
     needs: ["Gigs run on WordPress (Snippets 235 to 257) with Stripe and Paystack payouts. One $0 gig order exists so far (it shows under Finance).", "Payout release must call the provider through a verified integration; the new app has no Stripe or Paystack keys yet."], source: "post types tc_gig, tc_gig_order, tc_booking" },
   artists: { title: "Artists & Music", summary: "Artist profiles, claims, releases, spotlights and booking inquiries.", tabs: ["Artists", "Claims", "Releases", "Spotlights", "Booking inquiries"],
