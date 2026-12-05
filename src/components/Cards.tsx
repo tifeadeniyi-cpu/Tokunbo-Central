@@ -56,11 +56,11 @@ export function ListingGrid({ rows }: { rows: ListingRow[] }) {
 }
 
 /** Previous / next links that keep the current filters. */
-export function Pager({ base, params, page, total, size }: { base: string; params: Record<string, string>; page: number; total: number; size: number }) {
+export function Pager({ base, params, page, total, size, pageParam = "page" }: { base: string; params: Record<string, string>; page: number; total: number; size: number; pageParam?: string }) {
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return null;
   const href = (n: number) => {
-    const q = new URLSearchParams(Object.entries({ ...params, page: n > 1 ? String(n) : "" }).filter(([, v]) => v));
+    const q = new URLSearchParams(Object.entries({ ...params, [pageParam]: n > 1 ? String(n) : "" }).filter(([, v]) => v));
     const s = q.toString();
     return s ? `${base}?${s}` : base;
   };

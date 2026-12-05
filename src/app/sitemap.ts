@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     union all select '/community/' || slug || '/', null from public_forums where not is_cat
     union all select '/community/' || f.slug || '/' || t.slug || '/', t.last_post_at
       from forum_topics t join public_forums f on f.id = t.forum_id where t.status = 'publish' and not t.private
+    union all select '/job/' || coalesce(nullif(slug, ''), id::text) || '/', activated_at from public_jobs
     union all select p, null from unnest(array['/blog/', '/events/', '/folktales/', '/community/', '/community/recent/']) p`) as { path: string; modified_at: string | null }[];
   const seen = new Set<string>();
   return rows
