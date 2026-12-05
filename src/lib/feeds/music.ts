@@ -104,6 +104,11 @@ export async function buildMusic() {
   if (!list.length) return null;
   const seenV = new Set<string>();
   const stat: Record<string, unknown> = {};
+  // Apple and Deezer throttle bursts of lookups, so a refresh can come back without some releases or photos.
+  // Keep each artist's last good values instead of wiping them.
+  type Prev = { name: string; img?: string; release?: Release | null; links?: Record<string, string> };
+  const [old] = (await sql`select data from feed_cache where key = 'music'`) as { data: { artists?: Prev[] } }[];
+  const prev = new Map((old?.data.artists ?? []).map((x) => [x.name, x]));
   const built = await pool(list, 6, async (a) => {
     const n = a.n;
     const q = encodeURIComponent(n);
@@ -133,6 +138,12 @@ export async function buildMusic() {
     if (a.yt?.length) row.links.youtube = `https://www.youtube.com/channel/${a.yt[0]}`;
     row.links.audiomack = `https://audiomack.com/search?q=${q}`;
     row.links.boomplay = `https://www.boomplay.com/search/default/${q}`;
+    const was = prev.get(n);
+    if (was) {
+      if (!row.release && was.release) row.release = was.release;
+      if (!row.links.apple && was.links?.apple) row.links.apple = was.links.apple;
+      if (!row.links.deezer && was.links?.deezer) { row.links.deezer = was.links.deezer; if (!row.img && was.img) row.img = was.img; }
+    }
     if (!row.img && row.release) row.img = row.release.art;
     const videos: Video[] = [];
     for (const [pid, ptitle] of Object.entries(a.pin ?? {})) {
