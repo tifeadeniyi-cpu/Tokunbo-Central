@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Arrow, FxBox, NewsletterForm, Svg } from "@/components/HomeWidgets";
+import { PosterRail } from "@/components/MediaWidgets";
+import { readFeed, type Movies } from "@/lib/feeds/media";
 import { topicPath } from "@/lib/forum";
 import { PAGE_SEO } from "@/lib/seo";
 import {
@@ -136,11 +138,33 @@ const ICF: [string, string][] = [
 
 const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
+type Poster = { t: string; img: string; u: string; k: string; b: string; l: string };
+/** Trending Movies rail (tchp_movies): Netflix and cinema titles for Nigeria, South Africa and Ghana, then Coming Soon. */
+function posters(mv: Movies | null): Poster[] {
+  if (!mv) return [];
+  const out: Poster[] = [], seen = new Set<string>();
+  for (const [slug, code] of [["nigeria", "NG"], ["south-africa", "ZA"], ["ghana", "GH"]] as const) {
+    const m = mv.m[slug];
+    if (!m) continue;
+    for (const x of m.nf?.items ?? []) { const k = x.t.toLowerCase(); if (seen.has(k) || !x.img) continue; seen.add(k); out.push({ t: x.t, img: x.img, u: `https://www.netflix.com/title/${x.id}`, k: "nf", b: `Trending on Netflix ${code}`, l: "On Netflix" }); }
+    for (const x of m.cin ?? []) { const k = x.t.toLowerCase(); if (seen.has(k) || !x.img) continue; seen.add(k); out.push({ t: x.t, img: x.img, u: x.u || "/stories/#tcmd-mv", k: "cin", b: `In cinemas · ${code}`, l: "Now Showing" }); }
+  }
+  const ccm: Record<string, string> = { Nigeria: "NG", Ghana: "GH", "South Africa": "ZA" };
+  const soon = (mv.soon ?? []).filter((x) => x.img).map((x) => {
+    const codes = x.mk.split(" & ").map((n) => ccm[n]).filter(Boolean);
+    const when = x.rd ? `Opens ${new Date(x.rd * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}` : "Coming soon";
+    return { t: x.t, img: x.img, u: x.u, k: "soon", b: when + (codes.length ? ` · ${codes.join(" · ")}` : ""), l: "Coming Soon" };
+  });
+  return [...out.slice(0, 12), ...soon.slice(0, 8)];
+}
+
 export default async function Home() {
-  const [css, tiles, posts, convos, fx, markets, music, topics] = await Promise.all([
+  const [css, tiles, posts, convos, fx, markets, music, topics, mv] = await Promise.all([
     safe(siteCss("home"), ""), safe(homeTiles(), []), safe(homePosts(), { top: [], latest: [] }), safe(homeConvos(), []),
     safe(homeFx(), null), safe(homeMarkets(), null), safe(homeMusic(), []), safe(homeTopics(), []),
+    safe(readFeed<Movies>("mv"), null),
   ]);
+  const movies = posters(mv);
   const stocks = markets?.stocks ?? [];
   return (
     <div className="tchp-on">
@@ -169,9 +193,9 @@ export default async function Home() {
             ))}
           </section>
 
-          {music.length > 0 && (
+          {(music.length > 0 || movies.length > 0) && (
             <section className="tchp-mm">
-              <div className="tchp-mu">
+              {music.length > 0 && <div className="tchp-mu">
                 <Head title="New Music Highlights" href="/music/" label="View all music" />
                 <div className="tchp-mug">
                   {music.map((m) => (
@@ -186,7 +210,19 @@ export default async function Home() {
                     <div><b>Latest Releases</b><span>Gospel. Afrobeats. Soul.</span><a className="tchp-listen" href="/music/"><Svg d={I.play} />Explore All</a></div>
                   </div>
                 </div>
-              </div>
+              </div>}
+              {movies.length > 0 && (
+                <div className="tchp-mv">
+                  <Head title="Trending Movies" href="/stories/#tcmd-mv" label="View all movies" />
+                  <PosterRail>
+                    {movies.map((x) => (
+                      <a key={x.k + x.t} className={`tchp-poster ${x.k}`} data-k={x.k} href={x.u} target="_blank" rel="noopener" style={{ backgroundImage: `url(${x.img})` }}>
+                        <em>{x.b}</em><span><b>{x.t}</b><small>{x.l}</small></span>
+                      </a>
+                    ))}
+                  </PosterRail>
+                </div>
+              )}
             </section>
           )}
 

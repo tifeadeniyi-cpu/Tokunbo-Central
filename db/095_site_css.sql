@@ -15,3 +15,11 @@ select 'home',
   'snippet 74'
 from staging.wp_raw where kind = 'snippet' and wp_id = 74
 on conflict (key) do update set css = excluded.css, source = excluded.source, updated_at = now();
+
+-- Media page /stories/ (snippet 71 "TC: Media page layout"), wrapped in <div class="tcmd-on">.
+insert into site_css (key, css, source)
+select 'media',
+  replace(replace(substring(data->>'code' from $re$\$css = <<<'TCMDCSS'(.*?)TCMDCSS;$re$), 'body.tcmd-on ', '.tcmd-on '), 'body.tcmd-on{', '.tcmd-on{'),
+  'snippet 71'
+from staging.wp_raw where kind = 'snippet' and wp_id = 71
+on conflict (key) do update set css = excluded.css, source = excluded.source, updated_at = now();

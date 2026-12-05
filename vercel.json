@@ -1,6 +1,16 @@
 {
   "crons": [
-    { "path": "/api/cron/publish/", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/icount/", "schedule": "*/5 * * * *" }
+    {
+      "path": "/api/cron/publish/",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/icount/",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/media/",
+      "schedule": "7 * * * *"
+    }
   ]
 }
