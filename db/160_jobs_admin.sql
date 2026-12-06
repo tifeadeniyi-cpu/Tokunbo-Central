@@ -55,7 +55,7 @@ create table if not exists jobs (
   entitlement        text not null default 'none' check (entitlement in ('none','single_payment','pack_credit','growth_credit','subscription','waived','legacy_unknown')),
   entitlement_ref    text not null default '',
   payment_id         bigint,
-  duration_days      int not null default 30 check (duration_days between 1 and 730),
+  duration_days      int not null default 90 check (duration_days between 1 and 730),
   scheduled_for      timestamptz,
   activated_at       timestamptz,
   expires_at         timestamptz,
@@ -341,10 +341,10 @@ create or replace function jobs_opt(k text) returns text language sql stable as 
   select o.data->>'option_value' from staging.wp_raw o where o.kind = 'tbl:options' and o.data->>'option_name' = k limit 1 $$;
 insert into job_products (key, name, kind, price_minor, credits, credit_pool, credit_validity_days, posting_days, renewal, usage_limit, entitlements, source_option)
 select * from (values
-  ('job', 'Job post', 'single', round(coalesce(nullif(jobs_opt('tc_price_job'), '')::numeric, 0) * 100)::bigint, null::int, null::text, null::int, 30, 'Renewal is a new 30-day payment added to the current end date', 'One job', 'Listing on the job board for 30 days', 'tc_price_job'),
-  ('jobpack', '3 job postings', 'pack', round(coalesce(nullif(jobs_opt('tc_price_jobpack'), '')::numeric, 0) * 100)::bigint, 3, 'pack', 365, 30, 'No auto-renewal. A new pack resets the expiry of the whole pack balance to 12 months', 'Use within 12 months', '3 job posts, 30 days each', 'tc_price_jobpack'),
-  ('jobpack10', '10 job postings', 'pack', round(coalesce(nullif(jobs_opt('tc_price_jobpack10'), '')::numeric, 0) * 100)::bigint, 10, 'pack', 365, 30, 'No auto-renewal. A new pack resets the expiry of the whole pack balance to 12 months', 'Use within 12 months', '10 job posts, 30 days each', 'tc_price_jobpack10'),
-  ('job_growth', 'Growth hiring plan', 'growth', round(coalesce(nullif(jobs_opt('tc_price_growth'), '')::numeric, 0) * 100)::bigint, 5, 'growth', 30, 30, 'One-time. Buying again adds 5 credits and resets their expiry to 30 days', 'Use within 30 days', '5 featured job posts plus candidate search', 'tc_price_growth'),
+  ('job', 'Job post', 'single', round(coalesce(nullif(jobs_opt('tc_price_job'), '')::numeric, 0) * 100)::bigint, null::int, null::text, null::int, 90, 'Renewal is a new 90-day payment added to the current end date', 'One job', 'Listing on the job board for 90 days', 'tc_price_job'),
+  ('jobpack', '3 job postings', 'pack', round(coalesce(nullif(jobs_opt('tc_price_jobpack'), '')::numeric, 0) * 100)::bigint, 3, 'pack', 365, 90, 'No auto-renewal. A new pack resets the expiry of the whole pack balance to 12 months', 'Use within 12 months', '3 job posts, 90 days each', 'tc_price_jobpack'),
+  ('jobpack10', '10 job postings', 'pack', round(coalesce(nullif(jobs_opt('tc_price_jobpack10'), '')::numeric, 0) * 100)::bigint, 10, 'pack', 365, 90, 'No auto-renewal. A new pack resets the expiry of the whole pack balance to 12 months', 'Use within 12 months', '10 job posts, 90 days each', 'tc_price_jobpack10'),
+  ('job_growth', 'Growth hiring plan', 'growth', round(coalesce(nullif(jobs_opt('tc_price_growth'), '')::numeric, 0) * 100)::bigint, 5, 'growth', 30, 90, 'One-time. Buying again adds 5 credits and resets their expiry to 30 days', 'Use within 30 days', '5 featured job posts plus candidate search', 'tc_price_growth'),
   ('hire_monthly', 'Business hiring plan', 'subscription', coalesce(nullif(jobs_opt('tc_price_hiremo_cents'), '')::bigint, 0), 20, 'subscription', null, 365, 'Monthly Stripe subscription; the allowance resets each paid period and unused posts do not roll over', 'Up to 20 job posts per month', 'Jobs stay live 12 months, one refresh per job per month, candidate search', 'tc_price_hiremo_cents'),
   ('featured_job', 'Featured job', 'featured', round(coalesce(nullif(jobs_opt('tc_price_featured_job'), '')::numeric, 0) * 100)::bigint, null, null, null, 30, 'Not renewed automatically', 'One job', 'Featured placement for 30 days', 'tc_price_featured_job'),
   ('search7', 'Candidate search, 7 days', 'search', round(coalesce(nullif(jobs_opt('tc_price_search7'), '')::numeric, 0) * 100)::bigint, null, null, 7, null, 'Not renewed automatically', 'Candidates who chose to be discoverable', 'Search and contact discoverable candidates for 7 days', 'tc_price_search7'),
@@ -388,11 +388,11 @@ select (p.data->>'ID')::bigint, p.data->>'post_title', coalesce(p.data->>'post_n
     when coalesce(wp_meta(p.data->>'ID', '_tc_paid'), '') like 'hire%' then 'subscription' when coalesce(wp_meta(p.data->>'ID', '_tc_paid'), '') ~ '^\d+$' then 'single_payment'
     when p.data->>'post_status' in ('publish','expired') then 'legacy_unknown' else 'none' end,
   coalesce(wp_meta(p.data->>'ID', '_tc_paid'), ''),
-  coalesce(nullif(wp_meta(p.data->>'ID', '_job_duration'), '')::int, 30),
+  coalesce(nullif(wp_meta(p.data->>'ID', '_job_duration'), '')::int, 90),
   case when coalesce(wp_meta(p.data->>'ID', '_tcjm_published_at'), '') ~ '^\d{9,}$' then to_timestamp(wp_meta(p.data->>'ID', '_tcjm_published_at')::bigint)
     when p.data->>'post_status' in ('publish','expired') then coalesce(nullif(p.data->>'post_date_gmt', '0000-00-00 00:00:00'), p.data->>'post_date')::timestamp at time zone 'UTC' end,
   case when coalesce(wp_meta(p.data->>'ID', '_job_expires'), '') ~ '^\d{4}-\d{2}-\d{2}$' then (wp_meta(p.data->>'ID', '_job_expires') || ' 23:59:59')::timestamp at time zone 'UTC'
-    when p.data->>'post_status' = 'publish' then coalesce(nullif(p.data->>'post_date_gmt', '0000-00-00 00:00:00'), p.data->>'post_date')::timestamp at time zone 'UTC' + interval '30 days' end,
+    when p.data->>'post_status' = 'publish' then coalesce(nullif(p.data->>'post_date_gmt', '0000-00-00 00:00:00'), p.data->>'post_date')::timestamp at time zone 'UTC' + interval '90 days' end,
   'wordpress',
   coalesce(nullif(p.data->>'post_date_gmt', '0000-00-00 00:00:00'), p.data->>'post_date')::timestamp at time zone 'UTC'
 from staging.wp_raw p where p.kind = 'tbl:posts' and p.data->>'post_type' = 'job_listing' and p.data->>'post_status' not in ('auto-draft','inherit')

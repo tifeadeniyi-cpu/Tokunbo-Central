@@ -85,7 +85,7 @@ export default async function JobsBoard({ searchParams }: { searchParams: Promis
             <h2>Looking to Hire?</h2>
             <p>Reach people searching for work within the diaspora network.</p>
             <h3>Standard Posting: ${price}</h3>
-            <p>30 days · One position</p>
+            <p>90 days · One position</p>
             <a className="btn" href="/community/jobs/post/">Post a Job</a>
             <p className="small"><a href="/community/jobs/candidates/">Or search candidate profiles →</a></p>
           </aside>
