@@ -44,7 +44,7 @@ async function freshTopic(path: string): Promise<Target | undefined> {
 // Public maintenance mode (Settings → General). Cached per instance for 30 seconds; the portal, sign-in and staff
 // invitations stay reachable so administrators keep access. Fails open if the database is unreachable.
 let maint: { at: number; on: boolean } | null = null;
-const MAINT_EXEMPT = /^\/(manage|sign-in|staff-invite|maintenance)\//;
+const MAINT_EXEMPT = /^\/(manage|sign-in|lost-password|reset-password|confirm-email|staff-invite|maintenance)\//;
 async function maintenanceOn() {
   if (maint && Date.now() - maint.at < 30_000) return maint.on;
   try {

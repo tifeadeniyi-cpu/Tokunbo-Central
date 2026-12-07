@@ -18,7 +18,9 @@ export async function signIn(_prev: { error?: string } | undefined, form: FormDa
   if (!email) return { error: "That email or username and password don't match." };
   try {
     await auth.api.signInEmail({ body: { email, password, rememberMe: form.get("remember") === "on" }, headers: await headers() });
-  } catch {
+  } catch (e) {
+    if ((e as { body?: { code?: string } }).body?.code === "EMAIL_NOT_VERIFIED")
+      return { error: "Please confirm your email first. Click the link we sent when you joined, or ask for a new one below." };
     return { error: "That email or username and password don't match." };
   }
   redirect(next);

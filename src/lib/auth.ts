@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Pool } from "pg";
 import { isWpHash, verifyWpPassword } from "@/lib/wp-password";
+import { sendAccountMail, siteOrigin } from "@/lib/mail";
 
 // Member sign-in, the same library JectStack uses. Accounts were copied from WordPress (db/041_import_users.sql)
 // with their WordPress password hashes, so members sign in with the password they already have.
@@ -16,11 +17,28 @@ export const auth = betterAuth({
   trustedOrigins: ["https://tokunbocentral.com", "https://tokunbo-central.vercel.app", "https://tokunbo-central-myllenn.vercel.app"],
   emailAndPassword: {
     enabled: true,
-    // New accounts are still created on WordPress until sign-up moves over.
+    // The public /api/auth/sign-up endpoint stays off: /sign-up/ creates accounts itself (src/app/sign-up/actions.ts)
+    // so every new member answers the place-of-origin question first.
     disableSignUp: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    // Links point at our own pages (not /api/auth/...) so they survive trailing-slash redirects.
+    sendResetPassword: async ({ user, token }) => {
+      await sendAccountMail(user.email, "Reset your Tokunbo Central password",
+        `Hi ${(user as { username?: string }).username || user.name},\n\nSomeone (hopefully you) asked to reset the password for your Tokunbo Central account. Click below to choose a new one:\n\n${siteOrigin()}/reset-password/?token=${token}\n\nThis link works for 1 hour. If you didn't ask for this, you can ignore this email and your password stays the same.`);
+    },
     password: {
       hash: hashPassword,
       verify: async ({ hash, password }) => (isWpHash(hash) ? verifyWpPassword(password, hash) : verifyPassword({ hash, password })),
+    },
+  },
+  emailVerification: {
+    expiresIn: 60 * 60 * 24,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, token }) => {
+      await sendAccountMail(user.email, "Confirm your Tokunbo Central account",
+        `Hi ${(user as { username?: string }).username || user.name},\n\nThanks for joining Tokunbo Central. Click below to confirm your email address. Your account is ready as soon as you do.\n\n${siteOrigin()}/confirm-email/?token=${token}\n\nThis link works for 24 hours. If you did not create an account, you can ignore this email.`);
     },
   },
   user: {
