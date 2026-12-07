@@ -372,7 +372,7 @@ export async function JobForm({ sp, staff, expanded }: { sp: SP; staff: Staff; e
           <div className="field"><label htmlFor="fam">How people apply</label><select id="fam" name="application_method" defaultValue={v("application_method") || "platform"}><option value="platform">Through Tokunbo Jobs</option><option value="external">Employer&apos;s own https link</option></select><span className="hint">Applications through the platform never reveal the employer&apos;s email.</span></div>
           <div className="field"><label htmlFor="fau">External application link</label><input id="fau" name="application_url" type="url" maxLength={500} defaultValue={v("application_url")} placeholder="https://" /></div>
         </div>
-        <div className="field"><label htmlFor="fdur">Posting length (days)</label><input id="fdur" name="duration_days" inputMode="numeric" defaultValue={v("duration_days") || "30"} /><span className="hint">30 days for single posts and packs, 365 for the Business plan. Expiry is counted from when the job actually goes live.</span></div>
+        <div className="field"><label htmlFor="fdur">Posting length (days)</label><input id="fdur" name="duration_days" inputMode="numeric" defaultValue={v("duration_days") || "90"} /><span className="hint">90 days for single posts and packs, 365 for the Business plan. Expiry is counted from when the job actually goes live.</span></div>
         {!j ? (
           <fieldset className="field"><legend>Payment</legend>
             <select name="funding" defaultValue="pay" aria-label="How this posting is paid for">

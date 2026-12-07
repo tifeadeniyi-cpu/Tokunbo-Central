@@ -60,7 +60,7 @@ export async function saveJob(form: FormData) {
     application_method: text(form, "application_method") === "external" ? "external" : "platform", application_url: text(form, "application_url", 500),
     household_role: HOUSEHOLD_ROLE[text(form, "household_role")] ? text(form, "household_role") : "", live_in: ["live_in", "live_out"].includes(text(form, "live_in")) ? text(form, "live_in") : "",
     working_hours: text(form, "working_hours", 300), household_duties: text(form, "household_duties", 4000), household_requirements: text(form, "household_requirements", 4000),
-    duration_days: Math.max(1, Math.min(730, Number(text(form, "duration_days")) || 30)), business_listing_wp_id: num(form.get("business_listing_wp_id")),
+    duration_days: Math.max(1, Math.min(730, Number(text(form, "duration_days")) || 90)), business_listing_wp_id: num(form.get("business_listing_wp_id")),
   };
   const errs: string[] = [];
   if (f.title.length < 4) errs.push("a job title");
