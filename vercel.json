@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/media/",
       "schedule": "7 * * * *"
+    },
+    {
+      "path": "/api/cron/candidate-alerts/",
+      "schedule": "20 13 * * *"
     }
   ]
 }
