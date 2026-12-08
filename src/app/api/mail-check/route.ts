@@ -1,0 +1,30 @@
+import { sql } from "@/lib/db";
+import { accountMailReady, sendAccountMail } from "@/lib/mail";
+
+export const dynamic = "force-dynamic";
+
+// Temporary check after connecting Resend: reports whether sending is configured and whether the sender's domain
+// is verified in Resend. ?send=1 sends one test email to the team inbox (fixed address, at most once an hour).
+// Never returns keys or addresses other than the sender domain.
+export async function GET(req: Request) {
+  const from = process.env.ADMIN_EMAIL_FROM ?? "";
+  const fromDomain = (from.match(/@([^>\s]+)/)?.[1] ?? "").toLowerCase();
+  let domains: { name: string; status: string }[] = [];
+  let apiStatus = 0;
+  if (process.env.RESEND_API_KEY) {
+    const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } }).catch(() => null);
+    apiStatus = r?.status ?? -1;
+    if (r?.ok) domains = (((await r.json()) as { data?: { name: string; status: string }[] }).data ?? []).map((d) => ({ name: d.name, status: d.status }));
+  }
+  let sent: boolean | string = "not requested";
+  if (new URL(req.url).searchParams.get("send") === "1") {
+    await sql`create table if not exists mail_check_log (at timestamptz not null default now())`;
+    const [n] = (await sql`select count(*)::int n from mail_check_log where at > now() - interval '1 hour'`) as { n: number }[];
+    if ((n?.n ?? 0) > 0) sent = "skipped: one test per hour";
+    else {
+      await sql`insert into mail_check_log default values`;
+      sent = await sendAccountMail("info@tokunbocentral.com", "Test email from the new Tokunbo Central site", "This is a one-off test sent after connecting Resend to the new site on Vercel. No action is needed.");
+    }
+  }
+  return Response.json({ ready: accountMailReady(), fromDomain, apiStatus, domains, sent }, { headers: { "Cache-Control": "no-store" } });
+}
