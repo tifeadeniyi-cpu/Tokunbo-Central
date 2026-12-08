@@ -276,7 +276,7 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 @media (max-width: 900px) { .jobs-split { grid-template-columns: 1fr; } }
 
 /* Sign-up, password reset, resend confirmation (WordPress snippets 81, 141, 223) */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only, .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .auth-form .hint, .auth .hint { margin: -8px 0 0; font-size: .82rem; color: var(--muted, #5e6455); }
 .auth-form select { min-height: 46px; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; font: inherit; background: #fff; }
 .auth-done { padding: 14px 16px; border-radius: 10px; background: #e9f3ec; color: #1f4a33; margin: 16px 0; }
