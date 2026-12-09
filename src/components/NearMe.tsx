@@ -6,7 +6,7 @@ import { useState } from "react";
 export function NearMe({ base, active }: { base: string; active: boolean }) {
   const [state, setState] = useState<"idle" | "busy" | "denied">("idle");
   if (active) {
-    return <p className="near-note">Sorted by distance from you. <a href={base}>Show all A to Z</a></p>;
+    return <p className="near-note">Sorted by distance from you. <a href={`${base}?tcall=1`}>Show all A to Z</a></p>;
   }
   return (
     <p className="near-note">

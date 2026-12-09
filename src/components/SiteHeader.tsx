@@ -4,6 +4,7 @@ import { NotifBell } from "@/components/NotifBell";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { VisitPing } from "@/components/VisitPing";
 import { ProfileNudge } from "@/components/ProfileNudge";
+import { GeoAware } from "@/components/GeoAware";
 
 export function SiteHeader() {
   return (
@@ -42,6 +43,7 @@ export function SiteHeader() {
             ))}
           </ul>
         </details>
+        <GeoAware />
         <NotifBell />
         <ProfileSettings />
         <VisitPing />
