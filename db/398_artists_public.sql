@@ -49,7 +49,7 @@ with a as (
   from staging.wp_raw p where p.kind = 'tbl:posts' and p.data->>'post_type' = 'tc_artist' and p.data->>'post_status' = 'publish'
 ), m as (select a.*, ap.id artist_id from a join artist_profiles ap on ap.music_name = a.k or (ap.music_name is null and ap.name = a.k))
 insert into artist_public (artist_id, wp_id, tagline)
-select artist_id, wp_id, coalesce(tagline, '') from m
+select distinct on (artist_id) artist_id, wp_id, coalesce(tagline, '') from m order by artist_id, (coalesce(tagline, '') = ''), wp_id
 on conflict (artist_id) do update set wp_id = coalesce(artist_public.wp_id, excluded.wp_id),
   tagline = case when artist_public.tagline = '' then excluded.tagline else artist_public.tagline end;
 
