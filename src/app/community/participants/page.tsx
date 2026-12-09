@@ -1,3 +1,4 @@
+import { TCIR_CSS } from "@/lib/account/nudge-assets";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -16,7 +17,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" rel="stylesheet" />
-      <style dangerouslySetInnerHTML={{ __html: `${TCRP_CSS}\n${TCMB_CSS}\n${TCFL_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCRP_CSS}\n${TCMB_CSS}\n${TCFL_CSS}\n${TCIR_CSS}` }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       <script dangerouslySetInnerHTML={{ __html: `${TCRP_JS}\n${TCMB_JS}\n${TCFL_JS}` }} />
     </>

@@ -1,3 +1,4 @@
+import { badge as icBadge, hasBadge } from "@/lib/account/icount";
 import "server-only";
 import { sql } from "@/lib/db";
 import { esc, strip, trimWords, words, avatarSrc, profileOf, socialsHtml, mediaHtml, icon } from "@/lib/write/core";
@@ -128,7 +129,7 @@ export async function profileHtml(p: Person, viewer: string | null, viewerFollow
   const occ = p.occupation.trim(), loc = p.location.trim(), web = p.website;
   const cover = p.cover ? rel(p.cover) : `${UP}tokunbo-city.jpg`;
   const staff = p.role === "administrator" || p.role === "editor";
-  let b = `<span class="g">${ic("user")}${staff ? "Tokunbo Team" : "Member"}</span>`;
+  let b = (await hasBadge(p.id).catch(() => false) ? icBadge("profile") : "") + `<span class="g">${ic("user")}${staff ? "Tokunbo Team" : "Member"}</span>`;
   if (d.nstory) b += `<span class="y">${ic("star")}Story Contributor</span>`;
   if (d.listings.length) b += `<span class="y">${ic("store")}Business Owner</span>`;
   if (d.vf) b += `<span class="v">${ic("ok")}Verified Owner</span>`;

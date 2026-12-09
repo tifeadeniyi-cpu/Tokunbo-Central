@@ -1,3 +1,4 @@
+import { TCIR_CSS } from "@/lib/account/nudge-assets";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -52,7 +53,7 @@ export default async function ProfileTab({ params }: P) {
   } else notFound();
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `${TCRP_CSS}\n${TCMB_CSS}\n${TCFL_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCRP_CSS}\n${TCMB_CSS}\n${TCFL_CSS}\n${TCIR_CSS}` }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       <script dangerouslySetInnerHTML={{ __html: `${TCRP_JS}\n${TCMB_JS}\n${TCFL_JS}` }} />
     </>

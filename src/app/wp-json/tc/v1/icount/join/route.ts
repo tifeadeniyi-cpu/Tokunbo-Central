@@ -3,6 +3,8 @@ import { sql } from "@/lib/db";
 import { allow } from "@/lib/throttle";
 import { IC_AFRICA, IC_CODES, encEmail, newCode, sha } from "@/lib/icount-public";
 import { fromOsm, osm } from "@/lib/geo";
+import { auth } from "@/lib/auth";
+import { reward, newClaim } from "@/lib/account/icount";
 
 export const dynamic = "force-dynamic";
 
@@ -60,5 +62,10 @@ export async function POST(req: NextRequest) {
   if (r.updates && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))
     await sql`insert into icount.update_subscribers (email_enc, email_hash) values (${encEmail(em)}, ${sha(em)}) on conflict (email_hash) do nothing`;
   const [t] = (await sql`select valid from icount.public_totals`) as { valid: number }[];
-  return NextResponse.json({ ok: 1, code, total: t?.valid ?? 1 });
+  const res = NextResponse.json({ ok: 1, code, total: t?.valid ?? 1 });
+  // Snippet 203: a signed-in member earns the iCount reward now; a guest gets a one-time claim for when they sign in.
+  const ses = await auth.api.getSession({ headers: req.headers }).catch(() => null);
+  if (ses) await reward(ses.user.id).catch(() => 0);
+  else { const tok = await newClaim().catch(() => ""); if (tok) res.cookies.set("tc_ic_claim", tok, { maxAge: 30 * 86400, path: "/", secure: true, httpOnly: true, sameSite: "lax" }); }
+  return res;
 }

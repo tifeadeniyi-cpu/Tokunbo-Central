@@ -126,3 +126,33 @@ D.addEventListener('close',function(){if(changed)location.reload()});
 document.addEventListener('click',function(e){var a=e.target.closest('#tcpcb a.go,[data-tcfp]');if(a)open(e)});
 window.tcfpOpen=open;
 })();`;
+
+// iCount reminder banner (WordPress snippet 164) and badge (203).
+export const TCICB_CSS = String.raw`#tcicb{--g:#1f4a33;--w:#7a1a31;--gd:#c9a14a;font:400 15px/1.45 Arial,Helvetica,sans-serif;position:relative;z-index:5}
+#tcicb *{box-sizing:border-box}
+#tcicb[hidden]{display:none!important}
+#tcicb .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:14px 20px}
+#tcicb.big{background:linear-gradient(100deg,#1f4a33 0%,#24563b 60%,#2c6446 100%);color:#fff;border-bottom:3px solid var(--gd)}
+#tcicb .ic{flex:none;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center}
+#tcicb .ic svg{width:24px;height:24px}
+#tcicb .tx{flex:1;min-width:0}
+#tcicb .tx b{display:block;font:700 17px/1.25 'Playfair Display',Georgia,serif;margin-bottom:2px}
+#tcicb .tx span{opacity:.92;font-size:14px}
+#tcicb .days{flex:none;text-align:center;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.1);line-height:1.1}
+#tcicb .days strong{display:block;font:700 22px Arial,sans-serif;color:var(--gd)}
+#tcicb .days small{font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+#tcicb .acts{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#tcicb a.go{display:inline-block;padding:10px 18px;border-radius:10px;background:var(--gd);color:#1f2a22!important;font-weight:700;text-decoration:none!important;white-space:nowrap}
+#tcicb button{background:none;border:0;color:inherit;font:600 13px Arial,sans-serif;text-decoration:underline;cursor:pointer;padding:4px 2px;opacity:.85}
+#tcicb .x{font-size:22px;line-height:1;text-decoration:none;opacity:.7;padding:0 4px}
+#tcicb.slim{background:#f6f1e4;color:#1f2a22;border-bottom:1px solid #e7dfcf}
+#tcicb.slim .in{padding:8px 20px;gap:10px;font-size:14px}
+#tcicb.slim a.go{padding:6px 12px;font-size:13px;background:var(--g);color:#fff!important}
+@media(max-width:980px){#tcicb .in{flex-wrap:wrap;padding:12px 16px;gap:10px}#tcicb .ic{display:none}#tcicb .tx{flex:1 1 calc(100% - 120px)}#tcicb .acts{width:100%}#tcicb a.go{flex:1;text-align:center}#tcicb.slim .tx{flex-basis:100%}#tcicb.slim a.go{flex:none}}`;
+
+export const TCIR_CSS = String.raw`.tcir-b{display:inline-flex!important;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;background:linear-gradient(135deg,#1f4a33,#2c6b46);color:#fff!important;font:700 12.5px/1.3 Arial,Helvetica,sans-serif;text-decoration:none!important;box-shadow:0 1px 0 rgba(0,0,0,.06);white-space:nowrap;vertical-align:middle}
+.tcir-b img{width:20px;height:20px;border-radius:50%;background:#fff;object-fit:cover;flex:none}
+.tcir-b em{font-style:normal;font-weight:600;color:#e2c76d;padding-left:6px;border-left:1px solid rgba(255,255,255,.3)}
+.tcir-b:hover{filter:brightness(1.08)}
+.tcir-card{padding:3px 9px 3px 3px;font-size:11.5px;margin:6px 0 0 6px}.tcir-card img{width:17px;height:17px}
+.tcpf-badges .tcir-b{order:-1}`;

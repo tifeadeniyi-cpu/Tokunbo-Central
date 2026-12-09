@@ -1,3 +1,4 @@
+import { TCIR_CSS } from "@/lib/account/nudge-assets";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -24,7 +25,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
   const html = await profileHtml(p, viewer, await isFollowing(viewer, p.id));
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}\n${TCML_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}\n${TCML_CSS}\n${TCIR_CSS}` }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       <script dangerouslySetInnerHTML={{ __html: `${TCPF_JS}\n${TCFL_JS}` }} />
     </>

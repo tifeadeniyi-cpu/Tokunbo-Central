@@ -1,3 +1,4 @@
+import { badge as icBadge } from "@/lib/account/icount";
 import "server-only";
 import { sql } from "@/lib/db";
 import { esc, avatarSrc } from "@/lib/write/core";
@@ -38,7 +39,7 @@ const coverFor = (id: string) => UP + COVERS[[...id].reduce((n, c) => n + c.char
 const purl = (slug: string) => `/participant/${encodeURIComponent(slug)}/`;
 const my = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
-type M = { id: string; name: string; image: string | null; slug: string; role: string | null; created: string; loc: string; origin: string; n: number; total: number };
+type M = { id: string; name: string; image: string | null; slug: string; role: string | null; created: string; loc: string; origin: string; n: number; total: number; ic?: boolean };
 
 async function stats() {
   const [r] = (await sql`select (select count(*)::int from "user") members,
@@ -101,7 +102,7 @@ function card(u: M, topIds: Set<string>, viewer: string, following: Set<string>)
   o += `<a class="tcmb-avw" href="${esc(url)}" aria-label="${esc("@" + u.slug)}"><img class="tcmb-av" src="${esc(avatarSrc(u.name, u.image))}" alt="" width="80" height="80" loading="lazy"></a>`;
   o += `<div class="tcmb-cb"><p class="tcmb-un"><a href="${esc(url)}">@${esc(u.slug)}</a></p>`;
   if (u.name && u.name.toLowerCase() !== u.slug.toLowerCase()) o += `<p class="tcmb-fn">${esc(u.name)}</p>`;
-  o += `<div class="tcmb-bds"><span class="tcmb-bd ${bc}">${esc(bl)}</span></div><ul class="tcmb-mt">`;
+  o += `<div class="tcmb-bds"><span class="tcmb-bd ${bc}">${esc(bl)}</span>${u.ic ? icBadge("card") : ""}</div><ul class="tcmb-mt">`;
   if (u.loc) o += `<li>${ic("pin")}${esc(u.loc.slice(0, 40))}</li>`;
   if (u.origin) o += `<li class="tcor-li">${ic("star")}${esc(u.origin)}</li>`;
   o += `<li>${ic("clock")}Joined ${esc(my(u.created))}</li><li>${ic("chat")}${u.n} ${u.n === 1 ? "post" : "posts"}</li></ul>`;
@@ -135,7 +136,7 @@ export async function membersHtml(q: ListQ, viewer: { id: string; slug: string }
     sql`with pc as (select user_id, count(*)::int n from forum_posts where status = 'publish' and user_id is not null group by user_id)
       select u.id, u.name, u.image, p.slug, u.role, u."createdAt" created, coalesce(s.location, '') loc,
         coalesce(case when o.country is not null then (case when o.basis = 'family' then 'Family from ' else 'From ' end) || coalesce(o.town || ', ', '') || o.country end, '') origin,
-        coalesce(pc.n, 0) n, count(*) over ()::int total
+        coalesce(pc.n, 0) n, count(*) over ()::int total, exists (select 1 from member_icount mi where mi.user_id = u.id and mi.verified_at is not null) ic
       from "user" u join member_profiles p on p.user_id = u.id left join member_settings s on s.user_id = u.id
         left join member_origin o on o.user_id = u.id left join pc on pc.user_id = u.id
       where not exists (select 1 from admin_member_restrictions x where x.user_id = u.id and x.scope = 'account' and x.lifted_at is null and x.starts_at <= now() and (x.ends_at is null or x.ends_at > now()))
@@ -185,7 +186,7 @@ export async function followListHtml(uid: string, name: string, slug: string, ki
     return o + `</main>${await rail(false)}</div></div>`;
   }
   const rows = (await sql`with pc as (select user_id, count(*)::int n from forum_posts where status = 'publish' and user_id is not null group by user_id)
-    select u.id, u.name, u.image, p.slug, u.role, u."createdAt" created, coalesce(s.location, '') loc, '' origin, coalesce(pc.n, 0) n, 0 total
+    select u.id, u.name, u.image, p.slug, u.role, u."createdAt" created, coalesce(s.location, '') loc, '' origin, coalesce(pc.n, 0) n, 0 total, exists (select 1 from member_icount mi where mi.user_id = u.id and mi.verified_at is not null) ic
     from member_follows f join "user" u on u.id = ${kind === "followers" ? sql`f.follower` : sql`f.followee`} join member_profiles p on p.user_id = u.id
       left join member_settings s on s.user_id = u.id left join pc on pc.user_id = u.id
     where ${kind === "followers" ? sql`f.followee` : sql`f.follower`} = ${uid} order by f.created_at desc limit 200`) as M[];
