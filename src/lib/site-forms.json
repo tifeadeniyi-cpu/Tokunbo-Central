@@ -1643,5 +1643,370 @@
     "consent": "I understand a Basic listing is a one-time $15 and goes live once payment is complete. It shows my business name, location, one photo and reviews."
    }
   ]
+ },
+ "923": {
+  "id": 923,
+  "slug": "promote-with-us",
+  "submit": "Continue to secure payment",
+  "subject": "New promotion request: {text-1}",
+  "fields": [
+   {
+    "id": "section-1",
+    "type": "section",
+    "label": "Choose your promotion"
+   },
+   {
+    "id": "checkbox-1",
+    "type": "checkbox",
+    "label": "Social media promotions",
+    "options": [
+     [
+      "Instagram Story, 24 hours ($25)",
+      "instagram-story"
+     ],
+     [
+      "Instagram Reel or Feed Post ($75)",
+      "instagram-reel-post"
+     ],
+     [
+      "Instagram Collaboration Post ($50)",
+      "collab-post"
+     ],
+     [
+      "Instagram Carousel ($100)",
+      "instagram-carousel"
+     ],
+     [
+      "Pin Post to Page, 7 days ($50)",
+      "pin-7"
+     ],
+     [
+      "Pin Post to Page, 30 days ($200)",
+      "pin-30"
+     ]
+    ]
+   },
+   {
+    "id": "checkbox-4",
+    "type": "checkbox",
+    "label": "Cross-post to more platforms (+$25 per platform)",
+    "description": "Share your Instagram promotion on these platforms too. $25 for each platform you tick.",
+    "options": [
+     [
+      "TikTok (+$25)",
+      "xp-tiktok"
+     ],
+     [
+      "Facebook (+$25)",
+      "xp-facebook"
+     ],
+     [
+      "LinkedIn (+$25)",
+      "xp-linkedin"
+     ],
+     [
+      "WhatsApp Channel (+$25)",
+      "xp-whatsapp"
+     ]
+    ]
+   },
+   {
+    "id": "checkbox-2",
+    "type": "checkbox",
+    "label": "Special promotions",
+    "options": [
+     [
+      "Event Announcement ($150)",
+      "event-announcement"
+     ],
+     [
+      "Music Promotion Package ($250)",
+      "music-package"
+     ],
+     [
+      "Music Page Listing ($100)",
+      "music-listing"
+     ],
+     [
+      "Artist Spotlight, 1 month ($100)",
+      "artist-spotlight"
+     ],
+     [
+      "Church or Mosque Directory Listing (free)",
+      "faith-listing"
+     ]
+    ]
+   },
+   {
+    "id": "checkbox-3",
+    "type": "checkbox",
+    "label": "Website advertising",
+    "options": [
+     [
+      "Homepage Banner, 7 days ($50)",
+      "home-banner-7"
+     ],
+     [
+      "Homepage Banner, 30 days ($150)",
+      "home-banner-30"
+     ],
+     [
+      "Category Page Banner, 30 days ($75)",
+      "category-banner-30"
+     ],
+     [
+      "Article Sidebar / Inline Banner, 30 days ($50)",
+      "article-banner-30"
+     ],
+     [
+      "Featured Business Homepage Tile, 7 days ($40)",
+      "business-tile-7"
+     ],
+     [
+      "Homepage Featured Article, 7 days ($75)",
+      "featured-article-7"
+     ]
+    ]
+   },
+   {
+    "id": "select-1",
+    "type": "select",
+    "label": "Email marketing ($100 per 1,000 contacts)",
+    "description": "A dedicated email about your business or offer, sent to Tokunbo Central newsletter subscribers.",
+    "options": [
+     [
+      "1,000 contacts ($100)",
+      "email-1000"
+     ],
+     [
+      "2,000 contacts ($200)",
+      "email-2000"
+     ],
+     [
+      "3,000 contacts ($300)",
+      "email-3000"
+     ],
+     [
+      "5,000 contacts ($500)",
+      "email-5000"
+     ],
+     [
+      "10,000 contacts ($1,000)",
+      "email-10000"
+     ]
+    ],
+    "placeholder": "No email campaign"
+   },
+   {
+    "id": "select-2",
+    "type": "select",
+    "label": "SMS marketing ($100 per 500 contacts)",
+    "description": "A short text message about your business or offer, sent to subscribers who opted in to texts.",
+    "options": [
+     [
+      "500 contacts ($100)",
+      "sms-500"
+     ],
+     [
+      "1,000 contacts ($200)",
+      "sms-1000"
+     ],
+     [
+      "1,500 contacts ($300)",
+      "sms-1500"
+     ],
+     [
+      "2,500 contacts ($500)",
+      "sms-2500"
+     ],
+     [
+      "5,000 contacts ($1,000)",
+      "sms-5000"
+     ]
+    ],
+    "placeholder": "No SMS campaign"
+   },
+   {
+    "id": "html-1",
+    "type": "section",
+    "label": "",
+    "description": "<p style=\"font-size:.9rem;margin:0\">Looking for a <a href=\"/nominate/\">Spotlight / Recognition</a> ($25) or <a href=\"/list-your-business/\">business directory listing</a> (free, or Enhanced for $40)? Those have their own forms.</p>"
+   },
+   {
+    "id": "section-2",
+    "type": "section",
+    "label": "Your details"
+   },
+   {
+    "id": "name-1",
+    "type": "text",
+    "label": "Your name",
+    "required": true,
+    "placeholder": "Full name"
+   },
+   {
+    "id": "email-1",
+    "type": "email",
+    "label": "Email",
+    "required": true,
+    "placeholder": "We send your receipt and proofs here"
+   },
+   {
+    "id": "phone-1",
+    "type": "phone",
+    "label": "Phone (optional)"
+   },
+   {
+    "id": "text-1",
+    "type": "text",
+    "label": "Business, brand, artist or event name",
+    "required": true
+   },
+   {
+    "id": "text-2",
+    "type": "text",
+    "label": "Instagram handle to tag (optional)",
+    "placeholder": "@yourhandle"
+   },
+   {
+    "id": "url-1",
+    "type": "url",
+    "label": "Website or main link (optional)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "section-3",
+    "type": "section",
+    "label": "Your content"
+   },
+   {
+    "id": "text-3",
+    "type": "text",
+    "label": "Preferred start date",
+    "required": true,
+    "placeholder": "e.g. Dec 5, 2026 (we confirm availability by email)"
+   },
+   {
+    "id": "textarea-1",
+    "type": "textarea",
+    "label": "What are you promoting?",
+    "required": true,
+    "placeholder": "Describe your business, product, offer or achievement, who it is for, and what you want people to do (visit, buy, book, attend, stream).",
+    "limit": 2500,
+    "limitType": "characters"
+   },
+   {
+    "id": "textarea-2",
+    "type": "textarea",
+    "label": "Caption, key message or banner text (optional)",
+    "placeholder": "Write your own caption or headline, or leave it to us.",
+    "limit": 1500,
+    "limitType": "characters"
+   },
+   {
+    "id": "textarea-4",
+    "type": "textarea",
+    "label": "Email campaign: subject line and message",
+    "placeholder": "Subject line, main message, offer or discount code, and the button link.",
+    "limit": 3000,
+    "limitType": "characters"
+   },
+   {
+    "id": "textarea-5",
+    "type": "textarea",
+    "label": "SMS message (up to 160 characters)",
+    "placeholder": "e.g. Owambe Night this Sat in Houston! 20% off tickets with code TOKUNBO: link",
+    "limit": 160,
+    "limitType": "characters"
+   },
+   {
+    "id": "url-2",
+    "type": "url",
+    "label": "Link people should click (optional)",
+    "placeholder": "https:// booking, shop, tickets or streaming link"
+   },
+   {
+    "id": "text-4",
+    "type": "text",
+    "label": "Event name, date, time and venue",
+    "placeholder": "e.g. Owambe Night, Sat Dec 12, 8 pm, The Venue, Houston"
+   },
+   {
+    "id": "url-3",
+    "type": "url",
+    "label": "Ticket or RSVP link",
+    "placeholder": "https://"
+   },
+   {
+    "id": "text-5",
+    "type": "text",
+    "label": "Song title and artist name"
+   },
+   {
+    "id": "url-4",
+    "type": "url",
+    "label": "Streaming link (Spotify, Apple Music, YouTube or Audiomack)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "text-6",
+    "type": "text",
+    "label": "Release date and the part of the song to feature (optional)",
+    "placeholder": "e.g. Out Nov 20; chorus at 0:45"
+   },
+   {
+    "id": "text-7",
+    "type": "text",
+    "label": "Church or mosque name, and denomination or community",
+    "placeholder": "e.g. RCCG Grace Chapel, Pentecostal / Nigerian"
+   },
+   {
+    "id": "textarea-6",
+    "type": "textarea",
+    "label": "Full address, plus service or prayer times",
+    "placeholder": "Street, city, postcode/ZIP, country. Sunday 10am, Jumu’ah 1:30pm…",
+    "limit": 800,
+    "limitType": "characters"
+   },
+   {
+    "id": "url-6",
+    "type": "url",
+    "label": "Church or mosque website or social page (optional)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "upload-1",
+    "type": "upload",
+    "label": "Upload photos, videos, flyers, logos or audio (church and mosque listings: add 1–3 photos of your building or congregation)",
+    "description": "Up to 10 files, 100 MB each. JPG, PNG, WEBP, GIF, MP4, MOV, MP3, WAV, M4A or PDF."
+   },
+   {
+    "id": "url-5",
+    "type": "url",
+    "label": "Large files? Share a Google Drive, Dropbox or WeTransfer link (optional)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "textarea-3",
+    "type": "textarea",
+    "label": "Anything else we should know? (optional)",
+    "placeholder": "Colours, people to tag, things to avoid, deadlines.",
+    "limit": 1500,
+    "limitType": "characters"
+   },
+   {
+    "id": "section-4",
+    "type": "section",
+    "label": "Review & pay"
+   },
+   {
+    "id": "consent-1",
+    "type": "consent",
+    "label": "Agreement",
+    "required": true,
+    "consent": "I confirm I own or have the rights to the content I sent. I understand all promotions are reviewed before they run, paid placements are labeled as sponsored, and if Tokunbo Central cannot run my promotion I will get a full refund."
+   }
+  ],
+  "thanks": "<p><strong>Thank you! Your promotion details were received.</strong></p><p>The Tokunbo Central team will review your content and email you within 2 business days to confirm your dates. If we cannot run your promotion, you will receive a full refund.</p>"
  }
 }

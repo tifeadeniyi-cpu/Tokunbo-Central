@@ -48,3 +48,14 @@ onPaid("upgrade", {
   },
   message: () => "Your upgrade is paid. Our team will switch it on and email you within 1 business day. A receipt is on its way to your email.",
 });
+
+// Promote with us (Forminator 923 on /advertise/) -> admin portal Advert orders.
+onPaid("ad", {
+  label: "Tokunbo Central promotion",
+  run: async (p) => { await sql`update service_orders set payment_state = 'paid', checkout_ref = ${p.sessionId} where id = ${Number(p.ref) || 0} and payment_state <> 'refunded'`; },
+  resume: async (ref) => {
+    const [o] = (await sql`select amount_minor, email, products from service_orders where id = ${Number(ref) || 0} and form_id = 923 and payment_state = 'checkout_started'`) as { amount_minor: number; email: string; products: string[] }[];
+    return o ? { type: "ad", ref, amountMinor: o.amount_minor, name: `Tokunbo Central promotion #${ref}`, description: (o.products ?? []).join(", ").slice(0, 480), email: o.email, cancelPath: "/advertise/", service: "campaigns" } : null;
+  },
+  message: () => "Your promotion is booked and paid. The Tokunbo Central team will review your content and email you within 2 business days to confirm your dates. If we cannot run your promotion, you will receive a full refund. A receipt is on its way to your email.",
+});
