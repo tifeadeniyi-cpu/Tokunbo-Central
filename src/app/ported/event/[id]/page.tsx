@@ -1,5 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { sql } from "@/lib/db";
+import { TicketBox } from "@/components/TicketBox";
+import { TCTU_CSS, TCTU_JS } from "@/lib/tickets/assets";
+import { tctxJs } from "@/lib/tickets/ui";
 import { blocksToHtml, coverPath, eventLifecycleLabel, eventWhen, getEvent, stripTags } from "@/lib/content";
 
 export const revalidate = 300;
@@ -22,6 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const e = await getEvent((await params).id);
   if (!e) notFound();
+  const [tix] = (await sql`select 1 from event_admin where event_wp_id = ${s(e, "wp_id")} and ticketing_mode in ('native','rsvp')`) as unknown[];
   const when = eventWhen(s(e, "starts_at"), s(e, "ends_at") || null, s(e, "timezone"), Boolean(e.all_day));
   const address = [s(e, "address"), s(e, "city"), s(e, "state"), s(e, "zip"), s(e, "country")].filter(Boolean).join(", ");
   const map = e.lat != null && e.lon != null
@@ -54,6 +59,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {img && <img className="hero-img" src={img} alt="" />}
+      {tix ? <TicketBox wp={Number(e.wp_id)} css={TCTU_CSS} js={`${tctxJs()}\n${TCTU_JS}`} /> : null}
       <div className="content" dangerouslySetInnerHTML={{ __html: blocksToHtml(s(e, "description_html")) }} />
       {address && <p className="listing-cta"><strong>Where:</strong> {address}</p>}
     </article>

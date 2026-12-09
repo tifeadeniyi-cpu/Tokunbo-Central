@@ -13,11 +13,12 @@ export const payReady = () => /^(sk|rk)_(live|test)_[A-Za-z0-9]+$/.test(process.
 const TEAM = "info@tokunbocentral.com";
 
 type StripeErr = { error?: { message?: string } };
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, body?: Record<string, string | number>): Promise<T> {
+/** Calls the Stripe API. `account` acts on an organiser's connected account (Connect direct charges). */
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, body?: Record<string, string | number>, account?: string): Promise<T> {
   if (!payReady()) throw new Error("Stripe key missing");
   const r = await fetch(API() + path, {
     method,
-    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, "Stripe-Version": "2024-06-20", ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, "Stripe-Version": "2024-06-20", ...(account ? { "Stripe-Account": account } : {}), ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
     body: body ? new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)])).toString() : undefined,
     signal: AbortSignal.timeout(25000),
     cache: "no-store",

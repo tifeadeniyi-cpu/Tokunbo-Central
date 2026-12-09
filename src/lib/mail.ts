@@ -15,7 +15,7 @@ export function siteOrigin() {
 
 const FOOTER = "\n\nTokunbo Central\nAfrican roots. Global living.\nQuestions? Reply to this email or write to info@tokunbocentral.com.";
 
-export async function sendAccountMail(to: string, subject: string, text: string, replyTo = "info@tokunbocentral.com"): Promise<boolean> {
+export async function sendAccountMail(to: string, subject: string, text: string, replyTo = "info@tokunbocentral.com", html?: string): Promise<boolean> {
   // Site emails to a member also show in their notification centre (sign-in, password and similar emails are skipped).
   await import("@/lib/notify").then((n) => n.notifyFromEmail(to, subject, text)).catch(() => {});
   if (!accountMailReady()) return false;
@@ -23,7 +23,7 @@ export async function sendAccountMail(to: string, subject: string, text: string,
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.ADMIN_EMAIL_FROM, to: [to], reply_to: replyTo, subject, text: text + FOOTER }),
+      body: JSON.stringify({ from: process.env.ADMIN_EMAIL_FROM, to: [to], reply_to: replyTo, subject, text: text + FOOTER, ...(html ? { html } : {}) }),
     });
     if (!res.ok) console.error("account mail failed", res.status);
     return res.ok;

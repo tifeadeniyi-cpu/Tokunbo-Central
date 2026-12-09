@@ -41,6 +41,14 @@ async function freshTopic(path: string): Promise<Target | undefined> {
   return r[0] ? { kind: "topic", id: r[0].id } : undefined;
 }
 
+// An organiser's event published since the map was cached (the Sell Tickets dashboard) isn't in it yet either.
+async function freshEvent(path: string): Promise<Target | undefined> {
+  if (!/^\/events\/[a-z0-9-]+\/$/.test(path)) return undefined;
+  const sql = neon(process.env.DATABASE_URL!);
+  const r = (await sql`select wp_id::text id from public_events where path = ${path}`) as { id: string }[];
+  return r[0] ? { kind: "event", id: r[0].id } : undefined;
+}
+
 // Public maintenance mode (Settings → General). Cached per instance for 30 seconds; the portal, sign-in and staff
 // invitations stay reachable so administrators keep access. Fails open if the database is unreachable.
 let maint: { at: number; on: boolean } | null = null;
@@ -74,7 +82,7 @@ async function route(req: NextRequest) {
     return NextResponse.rewrite(url, { status: 503, headers: { "retry-after": "600", "cache-control": "no-store" } });
   }
   try {
-    const hit = (await portedMap()).get(path) ?? (await freshTopic(path));
+    const hit = (await portedMap()).get(path) ?? (await freshTopic(path)) ?? (await freshEvent(path));
     if (hit?.kind === "redirect") {
       const url = req.nextUrl.clone();
       url.pathname = hit.id;

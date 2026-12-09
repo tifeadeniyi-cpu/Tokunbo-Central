@@ -2,6 +2,7 @@ import { sql } from "@/lib/db";
 import { earnForPost, earnForSolved, takeBackPost, sweepListings, qualifyReferral, refundSpend } from "@/lib/rewards/engine";
 import { sweepRefunds } from "@/lib/rewards/recognition";
 import { sendDue } from "@/lib/account/icount";
+import { ticketsHourly } from "@/lib/tickets/core";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -39,5 +40,7 @@ export async function GET(req: Request) {
   let icount = 0;
   if (process.env.SITE_LIVE === "1" && new Date().getUTCHours() === 14) icount = await sendDue().catch(() => 0);
   await sql`delete from icount_claims where created_at < now() - interval '31 days'`.catch(() => undefined);
-  return Response.json({ ...n, icount });
+  // Ticket orders: catch missed Stripe returns, release lapsed holds, send 24-hour reminders (WordPress tctx_daily).
+  const tickets = await ticketsHourly().catch((e) => ({ error: String(e) }));
+  return Response.json({ ...n, icount, tickets });
 }

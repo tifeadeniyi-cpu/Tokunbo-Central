@@ -59,3 +59,28 @@ onPaid("ad", {
   },
   message: () => "Your promotion is booked and paid. The Tokunbo Central team will review your content and email you within 2 business days to confirm your dates. If we cannot run your promotion, you will receive a full refund. A receipt is on its way to your email.",
 });
+
+// Sell Tickets organiser dashboard: the one-time $25 listing fee for a new organiser event (WordPress snippet 209).
+// Once paid, the event goes live (approved organisers) or to review, as the organiser asked.
+onPaid("event_fee", {
+  label: "Event listing (one-time)",
+  run: async (p) => {
+    const wp = Number(p.ref) || 0;
+    const [e] = (await sql`update event_admin a set listing_fee_state = 'paid', listing_fee_payment = (select id from payments where provider = 'stripe' and provider_ref = ${p.sessionId} limit 1),
+        publication = case when a.publication = 'draft' then coalesce(nullif(e.meta->>'tix_want', ''), 'in_review') else a.publication end, updated_at = now()
+      from events e where e.wp_id = a.event_wp_id and a.event_wp_id = ${wp} and a.listing_fee_state <> 'paid' returning a.publication, e.title`) as { publication: string; title: string }[];
+    if (!e) return;
+    if (e.publication === "published") await sql`update events set status = 'publish', published_at = coalesce(published_at, now()), modified_at = now() where wp_id = ${wp}`;
+    const { sendAccountMail, siteOrigin } = await import("@/lib/mail");
+    await sendAccountMail("info@tokunbocentral.com", `Event listing fee paid: ${e.title}`, `The $25 listing fee was paid for "${e.title}". Status: ${e.publication === "published" ? "published" : "waiting for approval"}.\n${siteOrigin()}/manage/events/?open=${wp}`).catch(() => false);
+  },
+  resume: async (ref) => {
+    const [o] = (await sql`select e.title, u.email, u.id uid from events e join event_admin a on a.event_wp_id = e.wp_id join event_organizers g on g.id = a.organizer_id join "user" u on u.id = g.user_id
+      where e.wp_id = ${Number(ref) || 0} and a.listing_fee_state = 'unpaid'`) as { title: string; email: string; uid: string }[];
+    return o ? { type: "event_fee", ref, amountMinor: 2500, name: `Event listing (one-time): ${o.title}`, email: o.email, userId: o.uid, cancelPath: `/organizer-dashboard/?e=${ref}&fee=cancel`, service: "events" } : null;
+  },
+  message: async (ref) => {
+    const [a] = (await sql`select publication from event_admin where event_wp_id = ${Number(ref) || 0}`) as { publication: string }[];
+    return a?.publication === "published" ? "Your listing fee is paid and your event is live. Manage tickets and attendees from your organiser dashboard." : "Your listing fee is paid and your event was sent for review. We usually approve first events within a day, and we’ll email you when it’s live.";
+  },
+});
