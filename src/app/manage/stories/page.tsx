@@ -15,11 +15,11 @@ export default async function Stories({ searchParams }: { searchParams: Promise<
   const staff = await requireCap("content.edit", "/manage/stories/");
   const sp = await searchParams;
   const tab = ["stories", "advice", "creator", "consent", "ready"].includes(sp.tab ?? "") ? sp.tab! : "stories";
-  const rows = (await sql`select s.id, s.kind, s.title, s.body, s.category, s.name, s.publish_consent, s.status, s.received_at, d.status draft_status
+  const rows = (await sql`select s.id, s.kind, s.title, s.body, s.category, s.name, s.publish_consent, s.status, s.received_at, d.status draft_status, (to_jsonb(s) ->> 'guaranteed_at') is not null guaranteed
     from content_submissions s left join story_drafts d on d.submission_id = s.id
     where case ${tab} when 'stories' then s.publish_consent and s.kind = 'story' when 'advice' then not s.publish_consent when 'creator' then s.kind not in ('story','advice')
       when 'consent' then s.publish_consent when 'ready' then d.status in ('notice_sent','ready') else true end
-    order by s.received_at desc limit 100`) as { id: number; kind: string; title: string; body: string; category: string; name: string; publish_consent: boolean; status: string; received_at: string; draft_status: string | null }[];
+    order by s.received_at desc limit 100`) as { id: number; kind: string; title: string; body: string; category: string; name: string; publish_consent: boolean; status: string; received_at: string; draft_status: string | null; guaranteed: boolean }[];
   const openId = sp.open && /^\d{1,12}$/.test(sp.open) ? sp.open : null;
   const here = link("/manage/stories/", sp);
   return (
@@ -34,7 +34,7 @@ export default async function Stories({ searchParams }: { searchParams: Promise<
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Submission</th><th>Consent</th><th>Status</th><th>Received</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.id} className={openId === String(r.id) ? "sel" : undefined}>
-                  <td><a className="ttl" href={link("/manage/stories/", sp, { open: String(r.id) })}>{r.title}</a><span className="sub">{r.kind} · {r.category || "uncategorised"} · {plain(r.body, 80)}</span></td>
+                  <td><a className="ttl" href={link("/manage/stories/", sp, { open: String(r.id) })}>{r.title}</a>{r.guaranteed && <> <span className="pill ok" title="The member paid tokens for a guaranteed share. Declining refunds them automatically within the hour.">Guaranteed share</span></>}<span className="sub">{r.kind} · {r.category || "uncategorised"} · {plain(r.body, 80)}</span></td>
                   <td>{r.publish_consent ? <span className="pill ok">Publish</span> : <span className="pill bad">Private only</span>}</td>
                   <td><span className="pill warn">{r.draft_status ? `draft: ${r.draft_status.replace("_", " ")}` : r.status.replace("_", " ")}</span></td>
                   <td>{ago(r.received_at)}</td>
@@ -57,6 +57,7 @@ async function StoryPanel({ id, close, here, pii, publish }: { id: string; close
     <aside className="panel drawer" aria-label="Submission">
       <div className="drawer-h"><div><div className="muted small">{String(s.kind)} · #{id}</div><h2>{String(s.title)}</h2><div className="muted small">Received {when(String(s.received_at))}</div></div>
         <div className="x"><a href={close} aria-label="Close"><Icon name="close" size={18} /></a></div></div>
+      {s.guaranteed_at ? <p className="banner info small"><span><b>Guaranteed share.</b> The member paid tokens to have this shared. If you decline it, the tokens are refunded automatically within the hour.</span></p> : null}
       <div className="states">{s.publish_consent ? <span className="pill ok">Consented to publication</span> : <span className="pill bad">Private advice only: never publish</span>}<span className="pill muted">{String(s.status).replace("_", " ")}</span></div>
       <h3>Original submission <span className="muted small">(private)</span></h3>
       <dl className="kv"><dt>Name</dt><dd>{String(s.name || "—")}</dd><dt>Contact</dt><dd>{s.email ? (pii ? String(s.email) : maskEmail(String(s.email))) : "—"} <span className="muted small">never published</span></dd><dt>Category</dt><dd>{String(s.category || "—")}</dd></dl>
