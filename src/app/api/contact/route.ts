@@ -8,7 +8,8 @@ import { CONTACT_TOPICS } from "@/lib/contact";
 export const dynamic = "force-dynamic";
 
 // The contact form (WordPress snippet 42, admin_post_tc_contact): honeypot, a 3-second minimum, five messages a day
-// per visitor, then an email to info@ with Reply-To set to the sender. Messages are also kept in contact_messages.
+// per visitor, then an email to info@ with Reply-To set to the sender. Messages also land in the admin portal's
+// Support inbox (support_messages), as WordPress's tc_msg posts did.
 export async function POST(req: NextRequest) {
   const back = (sent: string) => NextResponse.redirect(new URL(`/contact/?sent=${sent}#contact-form`, req.url), 303);
   const origin = req.headers.get("origin");
@@ -23,7 +24,8 @@ export async function POST(req: NextRequest) {
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || msg.length < 5) return back("err");
   if (!(await allow(`contact:${ip}`, 5, 86400))) return back("limit");
   const s = await auth.api.getSession({ headers: req.headers }).catch(() => null);
-  await sql`insert into contact_messages (name, email, topic, body, user_id) values (${name}, ${email}, ${topic}, ${msg}, ${s?.user.id ?? null})`;
+  await sql`insert into support_messages (name, email, topic, subject, body, received_at, user_id, last_activity_at)
+    values (${name}, ${email}, ${topic}, ${`${topic} from ${name}`}, ${msg}, now(), ${s?.user.id ?? null}, now())`;
   await sendAccountMail("info@tokunbocentral.com", `[Contact] ${topic} from ${name}`, `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${msg}`, `${name} <${email}>`);
   return back("1");
 }

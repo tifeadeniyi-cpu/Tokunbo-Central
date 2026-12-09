@@ -1,4 +1,5 @@
--- Contact page (WordPress snippet 42 "TC: Contact form & redirects"): messages are kept here as well as emailed to info@,
+-- Contact page (WordPress snippet 42). contact_messages is unused (the form writes to support_messages, the admin
+-- Support inbox); kept only because it was created on 2026-12-09. The snippet's
 -- and the snippet's friendly short addresses become redirects. Additive and safe to re-run.
 create table if not exists contact_messages (
   id bigserial primary key,
