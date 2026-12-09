@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { slugify, textToHtml } from "@/lib/forum";
 import { avatar } from "@/lib/write/core";
-import { artTopic, commentsData, commentsList, forumForPost } from "@/lib/article/dz";
+import { artTopic, commentsData, commentsList, followState, forumForPost } from "@/lib/article/dz";
 import { subscribe } from "@/app/home-actions";
 import { storyCommented } from "@/lib/notify";
 
@@ -53,6 +53,12 @@ export async function GET(req: Request) {
     ]);
     return json({ in: true, saved: (saved as unknown[]).length > 0, liked: (liked as { id: number }[]).map((r) => r.id), av: avatar(m.name, m.image, 40, "tcdz-av") });
   }
+  if (action === "tcdz_fstate") {
+    const m = await me();
+    const fid = Number(u.searchParams.get("fid") || 0);
+    if (!m || !fid) return json({ in: Boolean(m) });
+    return json({ in: true, ...(await followState(String(fid), m.id)) });
+  }
   return json({ ok: 0 }, 400);
 }
 
@@ -78,6 +84,16 @@ export async function POST(req: Request) {
     if (del.length) return json({ ok: 1, saved: false });
     await sql`insert into saved_stories (user_id, post_wp_id) values (${m.id}, ${pid}) on conflict do nothing`;
     return json({ ok: 1, saved: true });
+  }
+
+  if (action === "tcdz_follow") {
+    const fid = Number(f.get("fid") || 0);
+    const [fo] = (await sql`select id from public_forums where id = ${fid} and not is_cat`) as unknown[];
+    if (!fo) return json({ ok: 0 });
+    const del = (await sql`delete from forum_follows where user_id = ${m.id} and forum_id = ${fid} returning 1`) as unknown[];
+    if (!del.length) await sql`insert into forum_follows (user_id, forum_id) values (${m.id}, ${fid}) on conflict do nothing`;
+    const st = await followState(String(fid), m.id);
+    return json({ ok: 1, on: st.on, n: st.n });
   }
 
   if (action === "tcdz_like") {

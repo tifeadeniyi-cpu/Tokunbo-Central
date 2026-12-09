@@ -4,6 +4,8 @@ import { PosterRail } from "@/components/MediaWidgets";
 import { readFeed, type Movies } from "@/lib/feeds/media";
 import { topicPath } from "@/lib/forum";
 import { PAGE_SEO } from "@/lib/seo";
+import { homeHtml } from "@/lib/article/dz";
+import { TCDZ_CSS, TCDZ_JS } from "@/lib/article/assets";
 import {
   homeConvos, homeFx, homeMarkets, homeMusic, homePosts, homeTiles, homeTopics, pillClass, shortNum, siteCss, trimWords, up, type HomePost, type Tile,
 } from "@/lib/home";
@@ -159,10 +161,10 @@ function posters(mv: Movies | null): Poster[] {
 }
 
 export default async function Home() {
-  const [css, tiles, posts, convos, fx, markets, music, topics, mv] = await Promise.all([
+  const [css, tiles, posts, convos, fx, markets, music, topics, mv, dz] = await Promise.all([
     safe(siteCss("home"), ""), safe(homeTiles(), []), safe(homePosts(), { top: [], latest: [] }), safe(homeConvos(), []),
     safe(homeFx(), null), safe(homeMarkets(), null), safe(homeMusic(), []), safe(homeTopics(), []),
-    safe(readFeed<Movies>("mv"), null),
+    safe(readFeed<Movies>("mv"), null), safe(homeHtml(), ""),
   ]);
   const movies = posters(mv);
   const stocks = markets?.stocks ?? [];
@@ -181,6 +183,12 @@ export default async function Home() {
             </div>
             <div className="tchp-dft"><Featured top={posts.top} latest={posts.latest} /></div>
           </div>
+
+          {dz ? <>
+            <style dangerouslySetInnerHTML={{ __html: TCDZ_CSS }} />
+            <div dangerouslySetInnerHTML={{ __html: dz }} />
+            <script dangerouslySetInnerHTML={{ __html: `window.TCDZ=${JSON.stringify({ ajax: "/api/dz/", nonce: "", in: false, signin: "/sign-in/?redirect_to=%2F" })};${TCDZ_JS}` }} />
+          </> : null}
 
           <section className="tchp-hubs">
             {HUBS.map(([t, d, items, href, label, img, icon]) => (

@@ -102,8 +102,25 @@ export async function forumReplied(topicId: string | number, postId: string | nu
 export async function topicStarted(topicId: string | number, from: string, title: string, body: string) {
   try {
     const [t] = (await sql`select t.slug, f.slug forum_slug from forum_topics t join forums f on f.id = t.forum_id where t.id = ${topicId}`) as { slug: string; forum_slug: string }[];
-    if (t) await mentions(body, from, `/community/${t.forum_slug}/${t.slug}/`, `in “${title}”`, [from]);
+    if (!t) return;
+    const url = `/community/${t.forum_slug}/${t.slug}/`;
+    await mentions(body, from, url, `in “${title}”`, [from]);
+    await categoryFollowers(topicId, from, title, url);
   } catch { /* never block the post */ }
+}
+
+/** People who follow the category hear about a new discussion there (an email too once the site is live). */
+async function categoryFollowers(topicId: string | number, from: string, title: string, url: string) {
+  const rows = (await sql`select u.id, u.email, f.title forum from forum_follows ff join forum_topics t on t.forum_id = ff.forum_id join forums f on f.id = t.forum_id
+    join "user" u on u.id = ff.user_id where t.id = ${topicId} and ff.user_id <> ${from} limit 500`) as { id: string; email: string; forum: string }[];
+  if (!rows.length) return;
+  const who = await nameOf(from);
+  const { sendAccountMail, siteOrigin } = await import("@/lib/mail");
+  for (const r of rows) {
+    const forum = plain(r.forum), head = `New discussion in ${forum}`;
+    if (process.env.SITE_LIVE === "1" && r.email) await sendAccountMail(r.email, `${head}: ${plain(title)}`, `${who} started a new discussion in ${forum}, a Community category you follow:\n\n${plain(title)}\n\nRead and reply: ${siteOrigin()}${url}\n\nTo stop these emails, open the category and press Following.`).catch(() => false);
+    else await notify(r.id, "community", `${who} started “${trim22(title)}” in ${forum}`, { actor: from, url });
+  }
 }
 
 /** A comment on a story: tell the parent comment's author, the story's author (collapsed per story), and anyone @mentioned. */
