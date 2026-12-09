@@ -33,13 +33,23 @@ async function store(d: { date: string; r: Rates } | null) {
   await sql`insert into fx_rates (day, r) values (${d.date}, ${JSON.stringify(d.r)}) on conflict (day) do update set r = excluded.r, fetched_at = now()`;
 }
 
-/** Latest rates: refreshed at most every 2 hours (tcfx_latest), falling back to the newest stored day. */
+/**
+ * Latest rates: refreshed at most hourly (tcfx_latest), always the newest day we have.
+ * The CDN's @latest tag can lag a day behind, so today's dated file is asked for first,
+ * and a newer day already stored by the backfill wins over a stale @latest answer.
+ */
 export async function fxLatest(force = false): Promise<{ date: string; r: Rates } | null> {
-  const [row] = (await sql`select day::text d, r, fetched_at > now() - interval '2 hours' fresh from fx_rates order by day desc limit 1`) as { d: string; r: Rates; fresh: boolean }[];
-  if (row?.fresh && !force) return { date: row.d, r: row.r };
-  const d = await fetchDay("latest");
-  if (d) { await store(d); return d; }
-  return row ? { date: row.d, r: row.r } : null;
+  const newest = async () => (await sql`select day::text d, r, fetched_at > now() - interval '1 hour' fresh from fx_rates order by day desc limit 1`) as { d: string; r: Rates; fresh: boolean }[];
+  const today = new Date().toISOString().slice(0, 10);
+  const [row] = await newest();
+  if (row && !force && (row.fresh || row.d >= today)) return { date: row.d, r: row.r };
+  for (const tag of [today, "latest"]) {
+    const d = await fetchDay(tag);
+    if (d) await store(d);
+    if (d && d.date >= today) break;
+  }
+  const [top] = await newest();
+  return top ? { date: top.d, r: top.r } : null;
 }
 
 /** Fills missing history: every day for 5 weeks, then every 4th day back a year (tcfx_targets / tcfx_backfill). */

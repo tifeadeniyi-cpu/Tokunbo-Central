@@ -1,11 +1,11 @@
 import "server-only";
 import { sql } from "@/lib/db";
 import { cachedFeed, seedFromWordPress } from "@/lib/feeds/cache";
-import { getJson } from "@/lib/feeds/http";
 import { buildMarkets } from "@/lib/feeds/simple";
 import { buildMusic } from "@/lib/feeds/music";
 import { listTopics } from "@/lib/forum";
 import { coverPath } from "@/lib/content";
+import { fxLatest } from "@/lib/fx-today";
 
 // Data for the home page, ported from the WordPress snippet "TC: Home page layout" (tchp_*).
 
@@ -100,30 +100,16 @@ export async function homeConvos() {
 }
 
 export type Fx = { date: string; r: Record<string, number>; p: Record<string, number> };
-const FX_CODES = ["usd", "gbp", "eur", "cad", "aud", "ngn", "ghs", "kes", "zar", "xof", "xaf", "egp", "etb", "ugx", "tzs", "rwf", "mad"];
 
-async function fxDay(date: string) {
-  for (const u of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.min.json`, `https://${date}.currency-api.pages.dev/v1/currencies/usd.min.json`]) {
-    const j = await getJson<{ date?: string; usd?: Record<string, number> }>(u, 12000);
-    if (!j?.usd || !j.date) continue;
-    const r: Record<string, number> = {};
-    for (const c of FX_CODES) if (typeof j.usd[c] === "number") r[c] = j.usd[c]!;
-    r.usd = 1;
-    return { date: j.date, r };
-  }
-  return null;
-}
-
-/** Mid-market rates against USD and the day before, from the same free source as the WordPress "FX Today" snippet. */
+/** Mid-market rates against USD and the day before, from fx_rates (kept fresh by fxLatest and the hourly /api/cron/fx/). */
 export async function buildFx(): Promise<Fx | null> {
-  const now = await fxDay("latest");
+  const now = await fxLatest();
   if (!now?.r.ngn) return null;
-  const prevDate = new Date(Date.parse(now.date) - 86_400_000).toISOString().slice(0, 10);
-  const prev = await fxDay(prevDate);
+  const [prev] = (await sql`select r from fx_rates where day < ${now.date} order by day desc limit 1`) as { r: Record<string, number> }[];
   return { date: now.date, r: now.r, p: prev?.r ?? {} };
 }
 
-export const homeFx = () => cachedFeed("fx", 7200, buildFx);
+export const homeFx = () => cachedFeed("fx", 3600, buildFx);
 export const homeMarkets = () => cachedFeed("markets", 900, buildMarkets, () => seedFromWordPress("markets")) as Promise<{ stocks?: { s: string; n: string; p: number; c: number }[] } | null>;
 
 type MusicArtist = { name: string; img: string; genre: string; links: Record<string, string>; release: { title: string; date: string; art: string; apple: string } | null };
