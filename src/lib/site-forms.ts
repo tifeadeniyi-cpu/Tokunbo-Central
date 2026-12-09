@@ -24,7 +24,11 @@ const FORMS = defs as unknown as Record<string, SiteFormDef>;
 export const getSiteForm = (id: string | number) => FORMS[String(id)] ?? null;
 
 /** Forms that WordPress charged for at submission (Stripe step comes later). */
-export const PAID_FORMS: Record<number, { amount: number; label: string }> = { 86: { amount: 2500, label: "Spotlight nomination" }, 87: { amount: 1500, label: "Directory listing" } };
+export const PAID_FORMS: Record<number, { amount: number; label: string; type: string; back: string; service: string }> = {
+  86: { amount: 2500, label: "Spotlight nomination", type: "nomination", back: "/nominate/", service: "recognition" },
+  87: { amount: 1500, label: "Directory listing", type: "listing", back: "/list-your-business/", service: "directory" },
+  411: { amount: 2500, label: "Event listing", type: "event_listing", back: "/submit-event/", service: "events" },
+};
 
 export type FormValues = Record<string, string | string[]>;
 

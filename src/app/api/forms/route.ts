@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { sendAccountMail } from "@/lib/mail";
 import { allow } from "@/lib/throttle";
+import { payReady, startCheckout } from "@/lib/pay";
 import { allFields, fieldText, getSiteForm, optionLabel, PAID_FORMS, readForm, type FormValues, type SiteFormDef } from "@/lib/site-forms";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,15 @@ export async function POST(req: NextRequest) {
     return def.fields.find((x) => x.id === k)?.options ? optionLabel(def, k, v) : v;
   });
   const paid = PAID_FORMS[def.id];
-  await sendAccountMail(TEAM, subject, `${allFields(def, values)}${paid ? `\n\nPayment: not taken yet (${paid.label}, $${paid.amount / 100}). Send the submitter a payment link.` : ""}\n\nReview it in the admin portal: ${routed[0]} #${routed[1]}`, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined);
+  // Paid forms go straight to Stripe Checkout once card payments are on (WordPress snippet 29); otherwise the team sends a link.
+  let payUrl = "";
+  if (paid && payReady() && routed[1]) {
+    payUrl = await startCheckout({ type: paid.type, ref: routed[1], amountMinor: paid.amount, name: `${paid.label} #${routed[1]}`, description: fieldText(values, "text-2") || fieldText(values, "name-2") || undefined,
+      email: email || null, userId: uid, cancelPath: paid.back, service: paid.service }).catch(() => "");
+  }
+  const payLine = !paid ? "" : payUrl ? `\n\nPayment: card checkout started (${paid.label}, $${paid.amount / 100}). A "Payment received" email follows when it is paid.` : `\n\nPayment: not taken yet (${paid.label}, $${paid.amount / 100}). Send the submitter a payment link.`;
+  await sendAccountMail(TEAM, subject, `${allFields(def, values)}${payLine}\n\nReview it in the admin portal: ${routed[0]} #${routed[1]}`, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined);
+  if (payUrl) return NextResponse.redirect(payUrl, 303);
   return go({ sent: String(def.id) });
 }
 

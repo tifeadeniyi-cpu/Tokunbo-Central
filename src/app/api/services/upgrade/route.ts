@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { sendAccountMail, siteOrigin } from "@/lib/mail";
 import { upgradeListing, upgradePrices, UPGRADE_CATEGORIES } from "@/lib/upgrade";
+import { payReady, startCheckout } from "@/lib/pay";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,8 @@ export async function POST(req: NextRequest) {
   }
 
   const price = pr[plan];
-  await sql`insert into listing_upgrade_requests (user_id, listing_wp_id, new_listing, plan, price, role, verify)
-    values (${u.id}, ${listingId}, ${nb ? JSON.stringify(nb) : null}::jsonb, ${plan}, ${price}, ${role}, ${verify})`;
+  const [req0] = (await sql`insert into listing_upgrade_requests (user_id, listing_wp_id, new_listing, plan, price, role, verify)
+    values (${u.id}, ${listingId}, ${nb ? JSON.stringify(nb) : null}::jsonb, ${plan}, ${price}, ${role}, ${verify}) returning id`) as { id: number }[];
 
   const planName = plan === "enhanced" ? "Enhanced" : "Premium";
   const lines = [
@@ -61,6 +62,9 @@ export async function POST(req: NextRequest) {
     `Role: ${role}`,
     `Verify with: ${verify}`,
   ];
+  // With card payments on, go straight to Stripe Checkout (WordPress tc_pay_generic_session); the team hears when it is paid.
+  const url = payReady() ? await startCheckout({ type: "upgrade", ref: req0!.id, amountMinor: Math.round(Number(price) * 100), name: `${planName} listing upgrade: ${title}`.slice(0, 200), email: u.email, userId: u.id, cancelPath: `${BASE}${listingId ? `?listing=${listingId}` : ""}`, service: "directory" }).catch(() => "") : "";
+  if (url) return NextResponse.redirect(url, 303);
   await sendAccountMail(TEAM, `${planName} upgrade request (payment not started): ${title}`, lines.join("\n"), u.email);
   return back({ ...listingQ, upg: "pay", pick: plan });
 }

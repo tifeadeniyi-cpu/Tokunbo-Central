@@ -5,6 +5,7 @@ import { BeehiivForm } from "@/components/BeehiivForm";
 import { SiteForm } from "@/components/SiteForm";
 import { TokenBlock } from "@/components/TokenBlock";
 import { getSiteForm, PAID_FORMS } from "@/lib/site-forms";
+import { payReady } from "@/lib/pay";
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
 import { CUSTOM_PAGES, renderCustomPage } from "@/lib/custom-pages";
@@ -54,7 +55,7 @@ export default async function AppPage({ params }: { params: Promise<{ id: string
         {p.content_raw.split(/(\[forminator_form id="\d+"\])/).map((part, i) => {
           const fid = /^\[forminator_form id="(\d+)"\]$/.exec(part)?.[1];
           const def = fid ? getSiteForm(fid) : null;
-          if (fid) return def ? <Suspense key={i}><SiteForm def={def} paidNote={PAID_FORMS[def.id] ? PAID_NOTE : undefined} /></Suspense> : null;
+          if (fid) return def ? <Suspense key={i}><SiteForm def={def} paidNote={PAID_FORMS[def.id] && !payReady() ? PAID_NOTE : undefined} /></Suspense> : null;
           return <div key={i} className="content" dangerouslySetInnerHTML={{ __html: blocksToHtml(part) }} />;
         })}
         {/\[tc_contact_form\]/.test(p.content_raw) && <Suspense><ContactForm /></Suspense>}
