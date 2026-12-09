@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "@/lib/db";
-import { esc, strip, trimWords, words, avatarSrc } from "@/lib/write/core";
+import { esc, strip, trimWords, words, avatarSrc, profileOf, socialsHtml, mediaHtml, icon } from "@/lib/write/core";
 import { listForums, listTopics } from "@/lib/forum";
 
 // Member profile page, ported from WordPress snippet 82 (layout) with 227 (follow). Real data only;
@@ -121,7 +121,7 @@ const hd = (t: string, i: string, tab = "", n = 0) => `<div class="tcpf-hd"><h2>
 const empty = (t: string) => `<p class="tcpf-empty">${esc(t)}</p>`;
 
 export async function profileHtml(p: Person, viewer: string | null, viewerFollows: boolean) {
-  const d = await data(p, viewer);
+  const [d, prof] = await Promise.all([data(p, viewer), profileOf(p.id)]);
   const self = d.self, name = p.name || "Member", purl = `/participant/${encodeURIComponent(p.slug)}/`;
   const acc = `${purl}account/`, act = `${purl}activity/`;
   const about = strip(p.bio);
@@ -152,8 +152,9 @@ export async function profileHtml(p: Person, viewer: string | null, viewerFollow
   const followSlot = self ? `<a class="tcpf-btn" href="${esc(acc)}">${ic("edit")}Edit Profile</a>`
     : viewer ? `<span class="tcpf-follow">${followBtn(p.id, viewerFollows, "tcpf-btn")}</span><a class="tcpf-btn ghost" href="/messages/?to=${encodeURIComponent(p.id)}">${ic("msg")}Message</a>`
     : `<a class="tcpf-btn red" href="/sign-in/?redirect_to=${encodeURIComponent(purl)}">${ic("user")}Follow</a>`;
-  o += `<main class="tcpf-m"><section class="tcpf-head"><div class="tcpf-hl"><h1>${esc(name)}${d.vf ? `<span class="tcpf-vf" title="Verified business owner">${svg('<path d="m8 12 3 3 5-6"/>')}</span>` : ""}</h1><p class="tcpf-meta"><span>@${esc(p.slug)}</span>${loc ? `<span>${ic("pin")}${esc(loc)}</span>` : ""}</p>${p.headline ? `<p class="tcpf-bio">${esc(p.headline)}</p>` : about ? `<p class="tcpf-bio">${esc(trimWords(about, 32))}</p>` : ""}<div class="tcpf-badges">${b}</div></div>`;
-  o += `<div class="tcpf-act">${followSlot}<button type="button" class="tcpf-btn ghost" data-tcpf-share="${esc(purl)}">${ic("share")}Share Profile</button></div></section>`;
+  o += `<main class="tcpf-m"><section class="tcpf-head"><div class="tcpf-hl"><h1>${esc(name)}${d.vf ? `<span class="tcpf-vf" title="Verified business owner">${svg('<path d="m8 12 3 3 5-6"/>')}</span>` : ""}</h1><p class="tcpf-meta"><span>@${esc(p.slug)}</span>${loc ? `<span>${ic("pin")}${esc(loc)}</span>` : ""}</p>${about ? `<p class="tcpf-bio">${esc(trimWords(about, 32))}</p>` : ""}${p.headline ? `<p class="tcml-hl">${esc(p.headline)}</p>` : ""}${socialsHtml(prof, 30, "tcwr-soc tcml-soc")}<div class="tcpf-badges">${b}</div></div>`;
+  const authorBtn = d.nstory && prof.slug ? `<a class="tcpf-btn ghost" href="/author/${esc(prof.slug)}/">${icon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}Stories</a>` : "";
+  o += `<div class="tcpf-act">${authorBtn}${followSlot}<button type="button" class="tcpf-btn ghost" data-tcpf-share="${esc(purl)}">${ic("share")}Share Profile</button></div></section>`;
   o += `<section class="tcpf-stats">`;
   for (const s of st) { const inner = `${ic(s[0])}<span><b${s[2] === "Followers" ? " data-tcfl-fol" : ""}>${n0(s[1])}</b>${esc(s[2])}</span>`; o += s[3] ? `<a href="${esc(s[3])}">${inner}</a>` : `<div>${inner}</div>`; }
   o += `</section>`;
@@ -167,6 +168,9 @@ export async function profileHtml(p: Person, viewer: string | null, viewerFollow
   const posts = (a: Card[], n: number, tag = "") => a.slice(0, n).map((c) => postCard(c, tag)).join("");
   const nm = self ? "You have" : `${name} has`;
   o += `<div class="tcpf-pane on" data-tcpf-pane="ov">`;
+  const med = mediaHtml(prof);
+  if (med) o += `<section class="tcpf-sec tcml-feat"><div class="tcml-fh"><h2>Featured</h2>${self ? `<button type="button" class="tcml-lnk" data-tcml-open>Edit</button>` : ""}</div><div class="tcml-mg">${med}</div></section>`;
+  else if (self) o += `<section class="tcpf-sec tcml-cta"><span class="ic">${icon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>')}</span><div><b>Show people what you do</b><p>Add your social links and a featured video, podcast or work sample. Only you see this prompt.</p></div><button type="button" class="tcpf-btn" data-tcml-open>Add links</button></section>`;
   o += `<section class="tcpf-sec">${hd(self ? "My Recent Discussions" : "Recent Discussions", "chat", "di", d.topics.length)}${d.topics.length ? `<div class="tcpf-g3">${disc(3)}</div>` : empty(`${nm} not started any discussions yet.`) + (self ? `<p class="tcpf-lnk-row"><a class="tcpf-btn" href="/community/new/?type=discussion">${ic("chat")}Start a Discussion</a> <a class="tcpf-lnk" href="/community/">Find conversations to join ${ic("arrow")}</a></p>` : "")}</section>`;
   if (d.stories.length) o += `<section class="tcpf-sec">${hd(self ? "My Stories" : "Stories", "doc", "st", d.nstory)}<div class="tcpf-g3">${posts(d.stories, 3, "Story")}</div></section>`;
   if (d.listings.length) o += `<section class="tcpf-sec">${hd("Directory Listings", "store", "dr", d.listings.length)}<div class="tcpf-g3">${posts(d.listings, 3, "Business")}</div></section>`;

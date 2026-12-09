@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { personBySlug, profileHtml, isFollowing } from "@/lib/members/profile";
 import { TCPF_CSS, TCPF_JS, TCFL_CSS, TCFL_JS } from "@/lib/members/profile-assets";
+import { TCML_CSS } from "@/lib/members/settings-assets";
 import { strip } from "@/lib/write/core";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
   const html = await profileHtml(p, viewer, await isFollowing(viewer, p.id));
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}\n${TCML_CSS}` }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       <script dangerouslySetInnerHTML={{ __html: `${TCPF_JS}\n${TCFL_JS}` }} />
     </>

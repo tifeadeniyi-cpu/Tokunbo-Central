@@ -42,6 +42,14 @@ export const auth = betterAuth({
     },
   },
   user: {
+    // Email changes from the profile settings window: the current address approves the change first.
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailVerification: async ({ user, newEmail, token }) => {
+        await sendAccountMail(user.email, "Approve your new Tokunbo Central email address",
+          `Hi ${(user as { username?: string }).username || user.name},\n\nSomeone (hopefully you) asked to change the email address on your Tokunbo Central account to ${newEmail}. Open this link in the browser where you're signed in to approve it:\n\n${siteOrigin()}/confirm-email/?token=${token}\n\nWe'll then send a confirmation link to the new address. If you didn't ask for this, ignore this email and nothing changes. You may also want to change your password.`);
+      },
+    },
     additionalFields: {
       username: { type: "string", required: false, input: false },
       role: { type: "string", required: false, defaultValue: "subscriber", input: false },
