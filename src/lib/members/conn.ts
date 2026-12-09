@@ -1,4 +1,5 @@
 import "server-only";
+import { earnForConnection } from "@/lib/rewards/engine";
 import { sql } from "@/lib/db";
 import { allow } from "@/lib/throttle";
 import { sendAccountMail, siteOrigin } from "@/lib/mail";
@@ -68,6 +69,7 @@ export async function accept(meId: string, other: string): Promise<string> {
   if (!r || r.status !== "pending" || r.requester === meId) throw new ConnError("There is no request to accept.", 404);
   const [x, y] = pair(meId, other);
   await sql`update member_connections set status = 'accepted', updated_at = now() where ua = ${x} and ub = ${y}`;
+  await earnForConnection(x, y).catch(() => 0);
   await sql`update dm_conversations set req = null where ua = ${x} and ub = ${y}`;
   await readKey(meId, `cr:${other}`);
   const n = (await nameOf(meId)).name;

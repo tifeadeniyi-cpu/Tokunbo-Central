@@ -68,14 +68,14 @@ async function route(def: SiteFormDef, v: FormValues, uid: string | null): Promi
       const publish = wants.some((w) => /^(share-it|feature-it|invite-me)/.test(w));
       const credit = t("radio-1") === "use-my-full-name" ? "credited" : t("radio-1") === "first-name-and-city-only" ? "first_name" : "anonymous";
       const body = `${t("textarea-1")}\n\n---\n${lines([["Lives in", t("text-1")], ["From", t("text-2")], ["Handle", t("text-3")], ["Wants", wants.map((w) => optionLabel(def, "checkbox-1", w)).join("; ")], ["Link", t("url-1")]])}`;
-      const [r] = (await sql`insert into content_submissions (kind, title, body, category, name, email, publish_consent, attribution, received_at)
-        values ('story', ${t("text-4") || opt("select-1")}, ${body}, ${opt("select-1")}, ${t("name-1")}, ${t("email-1")}, ${publish}, ${credit}, now()) returning id`) as { id: number }[];
+      const [r] = (await sql`insert into content_submissions (user_id, kind, title, body, category, name, email, publish_consent, attribution, received_at)
+        values (${uid}, 'story', ${t("text-4") || opt("select-1")}, ${body}, ${opt("select-1")}, ${t("name-1")}, ${t("email-1")}, ${publish}, ${credit}, now()) returning id`) as { id: number }[];
       return ["Story submission", String(r!.id)];
     }
     case 411: {
       const body = `${t("textarea-1")}\n\n---\n${lines([["Host", t("text-1")], ["Type", opt("select-1")], ["Dates", t("text-3")], ["Time", t("text-4")], ["Venue", t("text-5")], ["Address", t("text-6")], ["City", t("text-7")], ["Country", opt("select-2")], ["Tickets", t("url-1")], ["Price", t("text-8")], ["Promotion interest", ((v["checkbox-1"] as string[]) ?? []).map((w) => optionLabel(def, "checkbox-1", w)).join("; ")]])}`;
-      const [r] = (await sql`insert into content_submissions (kind, title, body, category, name, email, publish_consent, attribution, received_at)
-        values ('event', ${t("text-2")}, ${body}, ${opt("select-1")}, ${t("name-1")}, ${t("email-1")}, true, 'credited', now()) returning id`) as { id: number }[];
+      const [r] = (await sql`insert into content_submissions (user_id, kind, title, body, category, name, email, publish_consent, attribution, received_at)
+        values (${uid}, 'event', ${t("text-2")}, ${body}, ${opt("select-1")}, ${t("name-1")}, ${t("email-1")}, true, 'credited', now()) returning id`) as { id: number }[];
       return ["Story submission (event)", String(r!.id)];
     }
     case 86: {

@@ -7,6 +7,7 @@ import { sql } from "@/lib/db";
 import { slugify, textToHtml, TYPE_TAGS } from "@/lib/forum";
 import { STAFF_ROLES } from "@/lib/staff";
 import { forumReplied, topicStarted } from "@/lib/notify";
+import { earnForPost, earnForSolved, takeBackPost, checkProfileReward } from "@/lib/rewards/engine";
 
 type Result = { error?: string; ok?: boolean } | undefined;
 
@@ -43,6 +44,7 @@ export async function reply(_prev: Result, form: FormData): Promise<Result> {
   const [np] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at) values (${topicId}, ${m.id}, ${textToHtml(body)}, now(), now()) returning id::text`) as { id: string }[];
   await sql`update forum_topics set last_post_at = now() where id = ${topicId}`;
   await forumReplied(topicId, np!.id, m.id, body);
+  await earnForPost(np!.id).catch(() => 0);
   refresh(topicId, t.forum_slug);
   return { ok: true };
 }
@@ -69,8 +71,10 @@ export async function createTopic(_prev: Result, form: FormData): Promise<Result
   const tags = [type, ...(place ? [place.replace(/\b\w/g, (c) => c.toUpperCase())] : [])];
   const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags)
     values (${f.id}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${tags}) returning id::text`) as { id: string }[];
-  await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first) values (${t!.id}, ${m.id}, ${textToHtml(body)}, now(), now(), true)`;
+  const [fp] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first) values (${t!.id}, ${m.id}, ${textToHtml(body)}, now(), now(), true) returning id::text`) as { id: string }[];
   await topicStarted(t!.id, m.id, title, body);
+  await earnForPost(fp!.id).catch(() => 0);
+  await checkProfileReward(m.id).catch(() => 0);
   refresh(t!.id, forumSlug);
   redirect(`/community/${forumSlug}/${slug}/`);
 }
@@ -84,6 +88,7 @@ export async function markAnswer(form: FormData) {
   if (!p || (p.user_id !== m.id && !m.staff)) return;
   await sql`update forum_posts set is_answer = (id = ${postId} and not ${p.is_answer}) where topic_id = ${p.topic_id}`;
   await sql`update forum_topics set solved = not ${p.is_answer} where id = ${p.topic_id}`;
+  if (!p.is_answer) await earnForSolved(postId).catch(() => 0);
   refresh(p.topic_id, p.forum_slug);
 }
 
@@ -107,6 +112,10 @@ export async function hidePost(form: FormData) {
   if (!m?.staff || !/^\d{1,12}$/.test(postId)) return;
   const [p] = (await sql`update forum_posts set status = 'hidden' where id = ${postId} returning topic_id::text, is_first`) as { topic_id: string; is_first: boolean }[];
   if (!p) return;
+  if (p.is_first) {
+    const ids = (await sql`select id::text from forum_posts where topic_id = ${p.topic_id}`) as { id: string }[];
+    for (const x of ids) await takeBackPost(x.id).catch(() => 0);
+  } else await takeBackPost(postId).catch(() => 0);
   const [t] = (await sql`select f.slug from forum_topics t join forums f on f.id = t.forum_id where t.id = ${p.topic_id}`) as { slug: string }[];
   if (p.is_first) await sql`update forum_topics set status = 'hidden' where id = ${p.topic_id}`;
   refresh(p.topic_id, t?.slug ?? "");

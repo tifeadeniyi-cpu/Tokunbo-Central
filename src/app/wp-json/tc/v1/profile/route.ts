@@ -1,5 +1,6 @@
 import { me } from "@/lib/members/core";
 import { dialogHtml, save } from "@/lib/members/settings";
+import { checkProfileReward } from "@/lib/rewards/engine";
 
 // Profile settings window (WordPress snippet 226). GET returns the window's HTML for the signed-in member; POST saves one tab.
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ export async function POST(req: Request) {
   if (!f) return out({ success: false, data: { msg: "Could not save. Please try again." } });
   try {
     const r = await save(m.id, f);
-    return out({ success: r.ok, data: { msg: r.msg } });
+    const got = r.ok ? await checkProfileReward(m.id).catch(() => 0) : 0;
+    return out({ success: r.ok, data: { msg: got > 0 ? `${r.msg} You earned ${got} tokens for completing your profile!` : r.msg } });
   } catch (e) {
     console.error("profile save failed", (e as Error).message);
     return out({ success: false, data: { msg: "Could not save. Please try again." } });

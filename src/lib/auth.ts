@@ -36,6 +36,10 @@ export const auth = betterAuth({
   emailVerification: {
     expiresIn: 60 * 60 * 24,
     autoSignInAfterVerification: true,
+    // An invited member confirming their email earns their inviter the invite reward.
+    afterEmailVerification: async (user) => {
+      try { await (await import("@/lib/rewards/engine")).qualifyReferral(user.id); } catch { /* tables missing */ }
+    },
     sendVerificationEmail: async ({ user, token }) => {
       await sendAccountMail(user.email, "Confirm your Tokunbo Central account",
         `Hi ${(user as { username?: string }).username || user.name},\n\nThanks for joining Tokunbo Central. Click below to confirm your email address. Your account is ready as soon as you do.\n\n${siteOrigin()}/confirm-email/?token=${token}\n\nThis link works for 24 hours. If you did not create an account, you can ignore this email.`);
@@ -63,7 +67,13 @@ export const auth = betterAuth({
     user: {
       create: {
         // Welcome note in the new member's notification centre. Fails quietly if the table doesn't exist yet.
-        after: async (user) => {
+        after: async (user, ctx) => {
+          // Invite link (?ref=) remembered in a cookie by the middleware.
+          try {
+            const ck = ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie") ?? "";
+            const code = /(?:^|;\s*)tc_ref=([a-z0-9-]{1,60})/.exec(ck)?.[1];
+            if (code) await (await import("@/lib/rewards/engine")).recordReferral(user.id, code);
+          } catch { /* referrals table missing */ }
           try {
             await pool.query(`insert into notifications (user_id, type, title, body, url) values ($1, 'account', 'Welcome to Tokunbo Central!', $2, '/people/')`,
               [user.id, "Finish your profile, find people to connect with, join the conversation in Community and be counted in iCount."]);
