@@ -1,5 +1,6 @@
 import { mainMenu, LOGO } from "@/lib/menu";
 import { AccountLink } from "@/components/AccountLink";
+import { NotifBell } from "@/components/NotifBell";
 
 export function SiteHeader() {
   return (
@@ -38,6 +39,7 @@ export function SiteHeader() {
             ))}
           </ul>
         </details>
+        <NotifBell />
       </div>
     </header>
   );

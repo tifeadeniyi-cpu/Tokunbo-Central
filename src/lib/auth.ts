@@ -52,6 +52,17 @@ export const auth = betterAuth({
   rateLimit: { enabled: true, window: 60, max: 30, customRules: { "/sign-in/email": { window: 60, max: 5 } } },
   advanced: { cookiePrefix: "tc" },
   databaseHooks: {
+    user: {
+      create: {
+        // Welcome note in the new member's notification centre. Fails quietly if the table doesn't exist yet.
+        after: async (user) => {
+          try {
+            await pool.query(`insert into notifications (user_id, type, title, body, url) values ($1, 'account', 'Welcome to Tokunbo Central!', $2, '/people/')`,
+              [user.id, "Finish your profile, find people to connect with, join the conversation in Community and be counted in iCount."]);
+          } catch { /* notifications table missing */ }
+        },
+      },
+    },
     session: {
       create: {
         // A member suspended in the admin portal can't start a new session. Fails open if the table doesn't exist yet.
