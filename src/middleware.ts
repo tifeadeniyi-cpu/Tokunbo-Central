@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { CUSTOM_PAGE_IDS } from "@/lib/custom-page-ids";
+import { APP_PAGE_IDS } from "@/lib/custom-page-ids";
 
 // Sends paths that have been rebuilt on this app to their new pages. Everything else falls through to
 // WordPress (see the fallback rewrite in next.config.ts). The map is cached per instance for 5 minutes.
@@ -18,7 +18,7 @@ async function portedMap() {
     union all
     select path, 'event', wp_id::text from public_events
     union all
-    select path, 'page', wp_id::text from pages where status = 'publish' and wp_id::text = any(${CUSTOM_PAGE_IDS})
+    select path, 'page', wp_id::text from pages where status = 'publish' and wp_id::text = any(${APP_PAGE_IDS})
     union all
     select '/community/' || slug || '/', 'forum', id::text from public_forums where not is_cat
     union all

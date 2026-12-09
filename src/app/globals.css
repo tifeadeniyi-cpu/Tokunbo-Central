@@ -419,3 +419,13 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
   .resume, .resume * { visibility: visible; }
   .resume { position: absolute; inset: 0; border: 0; max-width: none; }
 }
+
+/* Plain WordPress pages (About, Terms, Privacy…): core button and quote blocks */
+.content .wp-block-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 1.4rem 0; }
+.content .wp-block-button__link { display: inline-block; padding: 11px 20px; border-radius: 999px; background: var(--forest); color: #fff; font-weight: 700; text-decoration: none; }
+.content .is-style-outline .wp-block-button__link { background: transparent; color: var(--forest); border: 2px solid var(--forest); }
+.content .has-large-font-size { font-size: 1.25rem; }
+
+/* Contact form (WordPress snippet 42) */
+.tc-ctf form{display:grid;gap:.8rem;max-width:640px;font-family:Montserrat,sans-serif;background:#FAF7F2;border:1px solid #eadfcd;border-radius:14px;padding:1.1rem}.tc-ctf label{display:grid;gap:.3rem;font-weight:700;font-size:.9rem}.tc-ctf input,.tc-ctf select,.tc-ctf textarea{padding:.6rem;border:1px solid #DCC9B1;border-radius:10px;font:inherit;font-weight:400;background:#fff}.tc-ctrow{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}@media(max-width:600px){.tc-ctrow{grid-template-columns:1fr}}.tc-ctf button{justify-self:start;background:#581E30;color:#fff;border:0;border-radius:999px;padding:.65rem 1.3rem;font:inherit;font-weight:800;cursor:pointer}.tc-ctnote{font-size:.8rem;color:#6b5b4b;margin:0}
+.tc-ctf .tc-hp{position:absolute;left:-9999px}.tc-inqok{background:#eef5ea;border:1px solid #cfe0c6;padding:.8rem 1rem;border-radius:10px}.tc-inqerr{background:#fbeeee;border:1px solid #efcaca;padding:.8rem 1rem;border-radius:10px;color:#7a1f1f}

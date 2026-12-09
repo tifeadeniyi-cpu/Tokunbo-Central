@@ -1,32 +1,55 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { ContactForm } from "@/components/ContactForm";
+import { BeehiivForm } from "@/components/BeehiivForm";
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
 import { CUSTOM_PAGES, renderCustomPage } from "@/lib/custom-pages";
-import { ld } from "@/lib/seo";
+import { SIMPLE_PAGE_IDS } from "@/lib/custom-page-ids";
+import { blocksToHtml, stripTags } from "@/lib/content";
+import { ld, trimDesc } from "@/lib/seo";
 
 export const revalidate = 300;
 
+type Page = { path: string; title: string; content_raw: string; modified_at: string | null };
+
 async function getPage(id: string) {
-  if (!CUSTOM_PAGES[id]) return null;
-  const r = (await sql`select path, content_raw from pages where wp_id = ${id} and status = 'publish'`) as { path: string; content_raw: string }[];
+  if (!CUSTOM_PAGES[id] && !SIMPLE_PAGE_IDS.includes(id)) return null;
+  const r = (await sql`select path, title, content_raw, modified_at from pages where wp_id = ${id} and status = 'publish'`) as Page[];
   return r[0] ?? null;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const p = await getPage(id);
+  if (!p) return {};
   const meta = CUSTOM_PAGES[id];
-  if (!p || !meta) return {};
+  if (!meta) {
+    // WordPress default for pages without their own SEO entry: "<page title> – Tokunbo Central", description from the text.
+    const description = trimDesc(blocksToHtml(p.content_raw));
+    return { title: stripTags(p.title), description, alternates: { canonical: p.path }, openGraph: { type: "website", title: stripTags(p.title), description, url: p.path } };
+  }
   return {
     title: { absolute: meta.title }, description: meta.description, alternates: { canonical: p.path },
     openGraph: { type: "website", title: meta.title, description: meta.description, url: p.path, images: meta.image ? [meta.image] : undefined },
   };
 }
 
-export default async function CustomPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AppPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await getPage(id);
   if (!p) notFound();
+  if (!CUSTOM_PAGES[id]) {
+    const beehiiv = /data-beehiiv-form="([0-9a-f-]{36})"/.exec(p.content_raw)?.[1];
+    return (
+      <article className="article page-simple">
+        <h1>{stripTags(p.title)}</h1>
+        <div className="content" dangerouslySetInnerHTML={{ __html: blocksToHtml(p.content_raw) }} />
+        {/\[tc_contact_form\]/.test(p.content_raw) && <Suspense><ContactForm /></Suspense>}
+        {beehiiv && <BeehiivForm id={beehiiv} />}
+      </article>
+    );
+  }
   const html = await renderCustomPage(p.content_raw);
   const json = CUSTOM_PAGES[id]?.jsonLd?.();
   return (

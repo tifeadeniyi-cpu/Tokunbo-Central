@@ -1,2 +1,11 @@
 /** WordPress pages (by id) that the new app renders itself; see src/lib/custom-pages.ts. */
 export const CUSTOM_PAGE_IDS = ["959", "931"];
+
+/**
+ * Plain WordPress pages (text, headings, lists, buttons; no forms or scripts) shown from their stored blocks:
+ * About, Privacy Policy, Ad & Affiliate Disclosure, Terms of Use, iCount Privacy Notice, Community Guidelines,
+ * Delete Your Account, Contact (with the contact form) and Newsletter (Beehiiv embed).
+ */
+export const SIMPLE_PAGE_IDS = ["16", "3", "22", "23", "976", "2374", "4773", "20", "17"];
+
+export const APP_PAGE_IDS = [...CUSTOM_PAGE_IDS, ...SIMPLE_PAGE_IDS];
