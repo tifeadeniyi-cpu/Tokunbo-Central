@@ -47,6 +47,8 @@ export async function postJob(_p: PostState, f: FormData): Promise<PostState> {
   if (household && /\d{1,5}\s+\w+.*\b(street|st|avenue|ave|road|rd|lane|ln|drive|dr|court|ct|way)\b/i.test(`${row.city} ${row.region}`)) errs.push("a city or area only (no street address)");
   if (f.get("agree") !== "on") errs.push("agreement to the job posting rules");
   if (errs.length) return { error: `Please add ${errs.join(", ")}.` };
+  const editId = t(f, "job_id", 12);
+  if (editId) return editJob(s.user.id, editId, row);
   if ((await restrictionsFor(s.user.id)).new_posting) return { error: "Your account can't post new jobs right now. Email info@tokunbocentral.com if you think this is a mistake." };
   if (!(await allow(`jobpost:${s.user.id}`, 5, 86400))) return { error: "You've posted several jobs today. Please try again tomorrow." };
 
@@ -90,4 +92,39 @@ export async function postJob(_p: PostState, f: FormData): Promise<PostState> {
   return { ok: funded
     ? "Your job is saved and one job credit was used. Our team gives every job a quick safety check, usually within one business day, and we'll email you when it's live."
     : "Your job is saved. Card payment isn't switched on for the new site yet, so our team will email you a payment link. Your job goes live after payment and a quick safety check." };
+}
+
+type Row = Record<string, string | null>;
+
+/**
+ * The employer edits one of their own jobs from the dashboard. Dates, payment and status stay as they are; the change is
+ * saved as a new revision and gets the same automated checks as a new post. A flagged change takes the job off the board
+ * until the team reviews it (the database only allows live jobs whose safety check passed).
+ */
+async function editJob(uid: string, id: string, row: Row): Promise<PostState> {
+  if (!/^\d{1,12}$/.test(id)) return { error: "That job couldn't be found." };
+  const [cur] = (await sql`select id, publication, safety from jobs where id = ${id} and employer_user_id = ${uid} and publication <> 'archived'`) as { id: number; publication: string; safety: string }[];
+  if (!cur) return { error: "That job couldn't be found." };
+  if (cur.publication === "suspended") return { error: "This job is paused by our team. Email info@tokunbocentral.com to make changes." };
+  if (!(await allow(`jobedit:${uid}`, 30, 86400))) return { error: "You've made a lot of changes today. Please try again tomorrow." };
+  const r: Row = { ...row, salary_min: row.salary_min || null, salary_max: row.salary_max || null, application_url: row.application_method === "external" ? (row.application_url ?? "") : "" };
+  await sql`update jobs set title = ${r.title}, hiring_entity = ${r.hiring_entity}, company_name = ${r.company_name}, category = ${r.category}, employment_type = ${r.employment_type},
+      work_arrangement = ${r.work_arrangement}, city = ${r.city}, region = ${r.region}, country = ${r.country}, salary_min = ${r.salary_min}, salary_max = ${r.salary_max},
+      currency = ${r.currency}, pay_frequency = ${r.pay_frequency}, schedule = ${r.schedule}, description = ${r.description}, requirements = ${r.requirements}, benefits = ${r.benefits},
+      application_method = ${r.application_method}, application_url = ${r.application_url}, household_role = ${r.household_role}, live_in = ${r.live_in}, working_hours = ${r.working_hours}
+    where id = ${cur.id}`;
+  const [v] = (await sql`select coalesce(max(version), 0) + 1 n from job_revisions where job_id = ${cur.id}`) as { n: number }[];
+  await sql`insert into job_revisions (job_id, version, snapshot, reason, created_by) values (${cur.id}, ${v!.n}, ${JSON.stringify(snapshot(r as unknown as Partial<Job>))}, 'Edited by the employer', ${uid})`;
+  await logEvent(cur.id, "edited", "Edited by the employer on the site");
+  const hits = automatedChecks(r as unknown as Partial<Job>);
+  if (hits.length) {
+    const pub = ["live", "scheduled"].includes(cur.publication) ? "awaiting_review" : cur.publication;
+    await sql`update jobs set safety = 'held', publication = ${pub} where id = ${cur.id}`;
+    await openReview(cur.id, "automated", hits.map((h) => h.flag), hits.map((h) => h.finding).join("\n"), null);
+    await sendAccountMail("info@tokunbocentral.com", `Edited job held: ${r.title}`,
+      `An employer edited "${r.title}" and the automated checks flagged: ${hits.map((h) => h.flag).join(", ")}.\nReview: ${siteOrigin()}/manage/jobs/?open=${cur.id}`);
+  }
+  revalidatePath("/community/jobs/post/");
+  revalidatePath("/community/jobs/");
+  return { ok: hits.length ? "Your changes are saved. Our team will take a quick look before the job shows again, usually within one business day." : "Your changes are saved." };
 }

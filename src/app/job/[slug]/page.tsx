@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JobApply } from "@/components/JobApply";
+import { JobViewBeacon } from "@/components/JobViewBeacon";
 import { firstCategory, getJob, jobPath, jobPay, jobPlace, jobText } from "@/lib/jobs";
 
 // Job pages keep the WordPress Job Manager address, /job/{slug}/.
@@ -59,6 +60,7 @@ export default async function JobPage({ params }: { params: Promise<{ slug: stri
         <section key={h}><h2>{h}</h2><div className="content" dangerouslySetInnerHTML={{ __html: jobText(v) }} /></section>
       ))}
       <JobApply jobId={j.id} path={path} external={j.application_method === "external" && /^https?:\/\//i.test(j.application_url) ? j.application_url : ""} />
+      <JobViewBeacon id={j.id} />
       <p className="meta job-safe">Stay safe: genuine employers never ask you to pay to apply. Meet in public first, and report anything suspicious to info@tokunbocentral.com.</p>
     </article>
   );
