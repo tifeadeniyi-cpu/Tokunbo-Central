@@ -32,6 +32,11 @@ export function NotifBell() {
         sc.id = "tcn-js";
         sc.textContent = TCN_JS;
         document.body.appendChild(sc);
+        // Unread private conversations on the header's message icon.
+        return fetch("/wp-json/tc/v1/dm/unread/", { credentials: "same-origin", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: { unread?: number } | null) => {
+          const n = d?.unread ?? 0;
+          document.querySelectorAll<HTMLElement>(".tcn-dm .tcdm-count").forEach((c) => { c.textContent = n ? String(n) : ""; c.hidden = !n; });
+        });
       })
       .catch(() => {});
   }, [data, isPending]);

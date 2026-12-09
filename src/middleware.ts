@@ -55,7 +55,18 @@ async function maintenanceOn() {
   return maint.on;
 }
 
+// Invite links (?ref={profile slug}) are remembered for 30 days so the sign-up can credit the inviter.
+function withRef(req: NextRequest, res: NextResponse) {
+  const ref = req.nextUrl.searchParams.get("ref");
+  if (ref && /^[a-z0-9-]{1,60}$/.test(ref) && !req.cookies.get("tc_ref")) res.cookies.set("tc_ref", ref, { path: "/", maxAge: 60 * 60 * 24 * 30, httpOnly: true, sameSite: "lax", secure: true });
+  return res;
+}
+
 export async function middleware(req: NextRequest) {
+  return withRef(req, await route(req));
+}
+
+async function route(req: NextRequest) {
   const path = req.nextUrl.pathname.endsWith("/") ? req.nextUrl.pathname : req.nextUrl.pathname + "/";
   if (!MAINT_EXEMPT.test(path) && (await maintenanceOn())) {
     const url = req.nextUrl.clone();

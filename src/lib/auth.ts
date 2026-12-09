@@ -36,12 +36,24 @@ export const auth = betterAuth({
   emailVerification: {
     expiresIn: 60 * 60 * 24,
     autoSignInAfterVerification: true,
+    // An invited member confirming their email earns their inviter the invite reward.
+    afterEmailVerification: async (user) => {
+      try { await (await import("@/lib/rewards/engine")).qualifyReferral(user.id); } catch { /* tables missing */ }
+    },
     sendVerificationEmail: async ({ user, token }) => {
       await sendAccountMail(user.email, "Confirm your Tokunbo Central account",
         `Hi ${(user as { username?: string }).username || user.name},\n\nThanks for joining Tokunbo Central. Click below to confirm your email address. Your account is ready as soon as you do.\n\n${siteOrigin()}/confirm-email/?token=${token}\n\nThis link works for 24 hours. If you did not create an account, you can ignore this email.`);
     },
   },
   user: {
+    // Email changes from the profile settings window: the current address approves the change first.
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailVerification: async ({ user, newEmail, token }) => {
+        await sendAccountMail(user.email, "Approve your new Tokunbo Central email address",
+          `Hi ${(user as { username?: string }).username || user.name},\n\nSomeone (hopefully you) asked to change the email address on your Tokunbo Central account to ${newEmail}. Open this link in the browser where you're signed in to approve it:\n\n${siteOrigin()}/confirm-email/?token=${token}\n\nWe'll then send a confirmation link to the new address. If you didn't ask for this, ignore this email and nothing changes. You may also want to change your password.`);
+      },
+    },
     additionalFields: {
       username: { type: "string", required: false, input: false },
       role: { type: "string", required: false, defaultValue: "subscriber", input: false },
@@ -55,11 +67,28 @@ export const auth = betterAuth({
     user: {
       create: {
         // Welcome note in the new member's notification centre. Fails quietly if the table doesn't exist yet.
-        after: async (user) => {
+        after: async (user, ctx) => {
+          // Invite link (?ref=) remembered in a cookie by the middleware.
+          try {
+            const ck = ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie") ?? "";
+            const code = /(?:^|;\s*)tc_ref=([a-z0-9-]{1,60})/.exec(ck)?.[1];
+            if (code) await (await import("@/lib/rewards/engine")).recordReferral(user.id, code);
+          } catch { /* referrals table missing */ }
           try {
             await pool.query(`insert into notifications (user_id, type, title, body, url) values ($1, 'account', 'Welcome to Tokunbo Central!', $2, '/people/')`,
               [user.id, "Finish your profile, find people to connect with, join the conversation in Community and be counted in iCount."]);
           } catch { /* notifications table missing */ }
+          // Public profile address (/participant/{slug}/), made from the display name, never the email.
+          try {
+            const base = (user.name || "member").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "member";
+            for (let i = 1; i < 60; i++) {
+              const slug = i === 1 ? base : `${base}-${i}`;
+              const r = await pool.query(`insert into member_profiles (user_id, slug) values ($1, $2) on conflict do nothing`, [user.id, slug]);
+              if (r.rowCount) break;
+              const has = await pool.query(`select 1 from member_profiles where user_id = $1`, [user.id]);
+              if (has.rowCount) break;
+            }
+          } catch { /* member_profiles table missing */ }
         },
       },
     },

@@ -1,6 +1,8 @@
 import { mainMenu, LOGO } from "@/lib/menu";
 import { AccountLink } from "@/components/AccountLink";
 import { NotifBell } from "@/components/NotifBell";
+import { ProfileSettings } from "@/components/ProfileSettings";
+import { VisitPing } from "@/components/VisitPing";
 
 export function SiteHeader() {
   return (
@@ -40,6 +42,8 @@ export function SiteHeader() {
           </ul>
         </details>
         <NotifBell />
+        <ProfileSettings />
+        <VisitPing />
       </div>
     </header>
   );

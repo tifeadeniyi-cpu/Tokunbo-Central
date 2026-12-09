@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ContactForm } from "@/components/ContactForm";
 import { BeehiivForm } from "@/components/BeehiivForm";
 import { SiteForm } from "@/components/SiteForm";
+import { TokenBlock } from "@/components/TokenBlock";
 import { getSiteForm, PAID_FORMS } from "@/lib/site-forms";
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
@@ -48,6 +49,8 @@ export default async function AppPage({ params }: { params: Promise<{ id: string
     return (
       <article className="article page-simple">
         <h1>{stripTags(p.title)}</h1>
+        {id === "81" && <TokenBlock block="nominate" />}
+        {id === "19" && <TokenBlock block="share" />}
         {p.content_raw.split(/(\[forminator_form id="\d+"\])/).map((part, i) => {
           const fid = /^\[forminator_form id="(\d+)"\]$/.exec(part)?.[1];
           const def = fid ? getSiteForm(fid) : null;
