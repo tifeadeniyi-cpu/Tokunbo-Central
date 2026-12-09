@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const g = (k: string, n = 200) => String(f.get(k) ?? "").slice(0, n);
     const r = await createRecognition(m.id, { who: g("who", 10), to: g("to", 60), name: g("name", 120), email: g("email", 190), kind: g("kind", 20), reason: g("reason", 20),
       message: g("message", 700), vis: g("vis", 10), promo: f.getAll("promo[]").map((x) => String(x).slice(0, 10)), pay: g("pay", 10) }, m.staff);
-    return out(r.ok ? { ok: 1, id: r.id, url: r.url } : { ok: 0, msg: r.msg });
+    return out(r.ok ? { ok: 1, id: r.id, url: r.url, ...(r.pay ? { pay: r.pay } : {}) } : { ok: 0, msg: r.msg });
   }
   return out({ ok: 0, msg: "Unknown request." });
 }

@@ -4,11 +4,12 @@ import { sendAccountMail, siteOrigin } from "@/lib/mail";
 import { notify } from "@/lib/notify";
 import { ruleFor } from "@/lib/admin/tokens";
 import { earn, spend, wallet } from "@/lib/rewards/engine";
+import { payReady, startCheckout } from "@/lib/pay";
 
 // Recognition (WordPress snippets 214 core + 215 page). Members recognise a member, or someone not on Tokunbo yet
 // (they're emailed an invite and join to see it). Private or public; optional website / social / newsletter
-// features are reviewed by the team in the admin portal and refunded if declined. Paid with tokens; card payment
-// waits for Stripe. Rows live in the portal's recognitions table.
+// features are reviewed by the team in the admin portal and refunded if declined. Paid with tokens, or by card once
+// STRIPE_SECRET_KEY is set (the row waits as status 'pending' until Stripe confirms, then onPaid('recognition') activates it). Rows live in the portal's recognitions table.
 
 export const KINDS: Record<string, [string, string, string]> = {
   member: ["Community Member", "Someone making a positive impact", "#1f7a4d"],
@@ -36,10 +37,10 @@ export async function prices() {
 }
 
 export type Rec = { id: string; from_user_id: string | null; to_user_id: string | null; to_name: string; to_email: string; to_key: string; category: string; reason_key: string; message: string;
-  visibility: string; promos: string[]; review: string; publication: string; likes: number; status: string; created_at: string;
+  visibility: string; promos: string[]; review: string; publication: string; likes: number; status: string; funding: string; created_at: string;
   from_name: string | null; from_image: string | null; from_slug: string | null; to_uname: string | null; to_image: string | null; to_slug: string | null };
 
-const SEL = sql`select r.id::text, r.from_user_id, r.to_user_id, r.to_name, r.to_email, r.to_key, r.category, r.reason_key, r.message, r.visibility, r.promos, r.review, r.publication, r.likes, r.status, r.created_at,
+const SEL = sql`select r.id::text, r.from_user_id, r.to_user_id, r.to_name, r.to_email, r.to_key, r.category, r.reason_key, r.message, r.visibility, r.promos, r.review, r.publication, r.likes, r.status, r.funding, r.created_at,
   fu.name from_name, fu.image from_image, fp.slug from_slug, tu.name to_uname, tu.image to_image, tp.slug to_slug
   from recognitions r left join "user" fu on fu.id = r.from_user_id left join member_profiles fp on fp.user_id = r.from_user_id
   left join "user" tu on tu.id = r.to_user_id left join member_profiles tp on tp.user_id = r.to_user_id`;
@@ -63,7 +64,7 @@ export const recUrl = (id: string | number) => `/recognition/?r=${id}`;
 
 // ---------- create ----------
 type CreateIn = { who: string; to: string; name: string; email: string; kind: string; reason: string; message: string; vis: string; promo: string[]; pay: string };
-export async function createRecognition(from: string, d: CreateIn, staff = false): Promise<{ ok: true; id: string; url: string } | { ok: false; msg: string }> {
+export async function createRecognition(from: string, d: CreateIn, staff = false): Promise<{ ok: true; id: string; url: string; pay?: string } | { ok: false; msg: string }> {
   let who = d.who === "outside" ? "outside" : "member";
   let to: string | null = null, name = "", email = "";
   if (who === "member") {
@@ -87,7 +88,8 @@ export async function createRecognition(from: string, d: CreateIn, staff = false
   const p = await prices();
   const promo = d.promo.filter((k, i, a) => p.promos[k] && a.indexOf(k) === i);
   if (promo.length && vis !== "public") return { ok: false, msg: "To feature it on our website, social media or newsletter, please make the recognition public." };
-  if (d.pay === "card") return { ok: false, msg: "Card payment is coming soon. Please pay with tokens for now." };
+  const card = d.pay === "card";
+  if (card && !payReady()) return { ok: false, msg: "Card payment is coming soon. Please pay with tokens for now." };
   if (!staff) {
     const [n] = (await sql`select count(*)::int n from recognitions where from_user_id = ${from} and created_at > now() - interval '1 day'`) as { n: number }[];
     if ((n?.n ?? 0) >= 10) return { ok: false, msg: "You’ve sent a lot of recognitions today. Please try again tomorrow." };
@@ -97,19 +99,49 @@ export async function createRecognition(from: string, d: CreateIn, staff = false
     if (n?.n) return { ok: false, msg: "You recognised this member in the last 2 days. Spread the love to someone else too!" };
   }
   const tokens = p.baseTokens + promo.reduce((s, k) => s + p.promos[k]![2], 0);
+  const usd = p.baseUsd + promo.reduce((s, k) => s + p.promos[k]![3], 0);
   const key = to ? "" : crypto.randomUUID().replace(/-/g, "");
+  const dest = promo.length ? PROMO_DEST[promo[0]!]! : vis === "public" ? "wall" : "none";
+  // Card rows wait unpublished as 'pending' until Stripe confirms; tokens go live straight away.
   const [row] = (await sql`insert into recognitions (from_user_id, attribution, to_user_id, to_name, to_email, to_key, category, reason_key, title, message, visibility, show_sender, destination,
       token_cost, funding, review, publication, published_at, promos, status, created_by)
-    values (${from}, 'member', ${to}, ${name}, ${email}, ${key}, ${kind}, ${d.reason}, ${REASONS[d.reason]![0]}, ${msg}, ${vis}, true, ${promo.length ? PROMO_DEST[promo[0]!]! : vis === "public" ? "wall" : "none"},
-      ${tokens}, 'tokens', ${promo.length ? "submitted" : "approved"}, ${vis === "public" ? "published" : "unpublished"}, ${vis === "public" ? new Date().toISOString() : null}, ${promo}, 'active', ${from})
+    values (${from}, 'member', ${to}, ${name}, ${email}, ${key}, ${kind}, ${d.reason}, ${REASONS[d.reason]![0]}, ${msg}, ${vis}, true, ${dest},
+      ${card ? 0 : tokens}, ${card ? "card" : "tokens"}, ${card ? "approved" : promo.length ? "submitted" : "approved"}, ${!card && vis === "public" ? "published" : "unpublished"},
+      ${!card && vis === "public" ? new Date().toISOString() : null}, ${promo}, ${card ? "pending" : "active"}, ${from})
     returning id::text`) as { id: string }[];
   const id = row!.id;
   const who2 = to ? short(((await sql`select name from "user" where id = ${to}`) as { name: string }[])[0]?.name ?? "") : name;
+  if (card) {
+    const [u] = (await sql`select email from "user" where id = ${from}`) as { email: string }[];
+    try {
+      const url = await startCheckout({ type: "recognition", ref: id, amountMinor: Math.round(usd * 100), name: `Recognition for ${who2}${promo.length ? " + feature" : ""}`, email: u?.email ?? null, userId: from, cancelPath: `/recognition/?rgcancel=${id}`, service: "recognition" });
+      return { ok: true, id, url: recUrl(id), pay: url };
+    } catch {
+      await sql`delete from recognitions where id = ${id}`;
+      return { ok: false, msg: "We couldn’t start the card payment. Please try again or use tokens." };
+    }
+  }
   const s = await spend(from, "recognise", `rg:${id}`, `Recognition for ${who2}`, tokens, { type: "recognition", id });
-  if (!s.ok) { await sql`delete from recognitions where id = ${id}`; return { ok: false, msg: `${s.why} You can pay by card once card payments are switched on.` }; }
+  if (!s.ok) { await sql`delete from recognitions where id = ${id}`; return { ok: false, msg: `${s.why}${payReady() ? " You can pay by card instead." : " You can pay by card once card payments are switched on."}` }; }
   await sql`update recognitions set debit_entry_id = ${s.entry} where id = ${id}`;
   await activate(id);
   return { ok: true, id, url: recUrl(id) };
+}
+
+/** Card payment confirmed (onPaid "recognition"): publish the pending row, then notify as for tokens. Runs once. */
+export async function activatePaid(id: string) {
+  if (!/^\d{1,15}$/.test(id)) return;
+  const [r] = (await sql`update recognitions set status = 'active', review = case when cardinality(promos) > 0 then 'submitted' else 'approved' end,
+      publication = case when visibility = 'public' then 'published' else 'unpublished' end, published_at = case when visibility = 'public' then now() else null end,
+      created_at = now(), updated_at = now(), version = version + 1
+    where id = ${id} and status = 'pending' returning id`) as { id: string }[];
+  if (r) await activate(id);
+}
+/** Unpaid card recognitions: the sender cancelled at Stripe (their own row), or it was left for over a day. */
+export async function dropUnpaid(id?: string, uid?: string) {
+  if (id && uid) { if (/^\d{1,15}$/.test(id)) await sql`delete from recognitions where id = ${id} and from_user_id = ${uid} and status = 'pending' and funding = 'card'`; return; }
+  await sql`delete from recognitions where status = 'pending' and funding = 'card' and created_at < now() - interval '1 day'
+    and not exists (select 1 from payments p where p.product_type = 'recognition' and p.order_ref = recognitions.id::text and p.paid_at is not null)`;
 }
 
 /** Notify and email the recipient (or invite them), credit their tokens, tell the team about feature requests. */
@@ -128,7 +160,7 @@ async function activate(id: string) {
     const link = `${siteOrigin()}/recognition/?see=${r.to_key}${r.from_slug ? `&ref=${encodeURIComponent(r.from_slug)}` : ""}`;
     await sendAccountMail(r.to_email, `${from} recognised you on Tokunbo Central`, `Hi ${r.to_name},\n\n${from} recognised you on Tokunbo Central, the home for Africans abroad, for "${why}".\n\nTo see their message, join Tokunbo Central for free (it takes a minute):\n${link}\n\nWith love,\nTokunbo Central`);
   }
-  if (r.promos.length) await sendAccountMail("info@tokunbocentral.com", `Recognition to feature: ${why}`, `${from} recognised ${toName(r)} and asked for: ${r.promos.join(", ")}\n\n“${r.message}”\n\nReview it: ${siteOrigin()}/manage/tokens/?tab=recognition`);
+  if (r.promos.length) await sendAccountMail("info@tokunbocentral.com", `Recognition to feature: ${why}`, `${from} recognised ${toName(r)} and asked for: ${r.promos.join(", ")}${r.funding === "card" ? " (paid by card: refund through Stripe if declined)" : ""}\n\n“${r.message}”\n\nReview it: ${siteOrigin()}/manage/tokens/?tab=recognition`);
 }
 async function linkMember(r: Rec) {
   if (!r.to_user_id) return;

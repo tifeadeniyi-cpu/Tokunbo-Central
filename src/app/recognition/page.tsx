@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { STAFF_ROLES } from "@/lib/staff";
-import { recognitionPage } from "@/lib/rewards/recognition";
+import { recognitionPage, dropUnpaid } from "@/lib/rewards/recognition";
 import { TCRG_CSS, TCRG_JS } from "@/lib/rewards/assets";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export default async function RecognitionPage({ searchParams }: { searchParams: 
     v = { id: s.user.id, name: s.user.name, image: s.user.image ?? null, slug: p?.slug ?? "", staff: STAFF_ROLES.has((s.user as { role?: string }).role ?? "") };
   }
   const q = await searchParams;
+  if (q.rgcancel && v) await dropUnpaid(q.rgcancel, v.id);
   const html = await recognitionPage(v, { r: q.r, see: q.see, to: q.to, rgcancel: q.rgcancel });
   const cfg = { ajax: "/wp-json/tc/v1/recognition/", nonce: v ? "1" : "", signin: `/sign-in/?redirect_to=${encodeURIComponent("/recognition/")}` };
   return (

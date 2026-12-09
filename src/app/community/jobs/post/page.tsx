@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { JobsSubnav } from "@/components/Jobs";
+import { payReady, payToken } from "@/lib/pay";
 import { JOB_TABS, firstCategory, jobPostPrice } from "@/lib/jobs";
 import { EMPLOYMENT_TYPES, HOUSEHOLD_ROLE } from "@/lib/admin/jobs";
 import { PostForm, type JobInit } from "./PostForm";
@@ -58,6 +59,7 @@ export default async function PostJob({ searchParams }: { searchParams: Promise<
           <h2>Your job posts</h2>
           <div className="sr-list">{mine.map((j) => (
             <div key={j.id} className="sr-item"><b>{j.title}</b> <span className="pill">{j.safety === "held" ? "Being reviewed" : STATUS[j.publication] ?? j.publication}</span>
+              {j.publication === "awaiting_payment" && payReady() && <span className="meta"> · <a href={`/api/pay/retry/?t=job_post&r=${j.id}&k=${payToken(`job_post:${j.id}`)}`}>Pay now</a></span>}
               {j.expires_at && j.publication === "live" && <span className="meta"> · up until {new Date(j.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>}</div>))}</div>
         </>}
       </section>

@@ -7,6 +7,9 @@ import { slugify } from "@/lib/forum";
 import { EMPLOYMENT_TYPES, HOUSEHOLD_ROLE, automatedChecks, logEvent, openReview, restrictionsFor, snapshot, type Job } from "@/lib/admin/jobs";
 import { sendAccountMail, siteOrigin } from "@/lib/mail";
 import { allow } from "@/lib/throttle";
+import { redirect } from "next/navigation";
+import { payReady, startCheckout } from "@/lib/pay";
+import { jobPostPrice } from "@/lib/jobs";
 
 export type PostState = { error?: string; ok?: string } | undefined;
 const t = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -89,6 +92,13 @@ export async function postJob(_p: PostState, f: FormData): Promise<PostState> {
   await sendAccountMail("info@tokunbocentral.com", `New job posted: ${ins.title}`,
     `${ins.company_name} posted "${ins.title}" (${funded ? `${pool} credit used, needs a safety check` : "waiting for payment"}${hits.length ? `, automated checks flagged: ${hits.map((h) => h.flag).join(", ")}` : ""}).\nReview: ${siteOrigin()}/manage/jobs/?open=${id}`);
   revalidatePath("/community/jobs/post/");
+  if (!funded && payReady()) {
+    // Single job post by card: Stripe Checkout, then onPaid("job_post") sends it to the safety check.
+    let url = "";
+    try { url = await startCheckout({ type: "job_post", ref: id, amountMinor: Math.round(Number(await jobPostPrice()) * 100), name: `Job post (90 days): ${ins.title}`.slice(0, 120), email: s.user.email, userId: s.user.id, cancelPath: "/community/jobs/post/", service: "jobs" }); }
+    catch { return { ok: "Your job is saved, but we couldn't start the card payment. Use “Pay now” under Your job posts below to try again." }; }
+    redirect(url);
+  }
   return { ok: funded
     ? "Your job is saved and one job credit was used. Our team gives every job a quick safety check, usually within one business day, and we'll email you when it's live."
     : "Your job is saved. Card payment isn't switched on for the new site yet, so our team will email you a payment link. Your job goes live after payment and a quick safety check." };

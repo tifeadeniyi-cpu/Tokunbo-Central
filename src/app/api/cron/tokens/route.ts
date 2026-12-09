@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { earnForPost, earnForSolved, takeBackPost, sweepListings, qualifyReferral, refundSpend } from "@/lib/rewards/engine";
-import { sweepRefunds } from "@/lib/rewards/recognition";
+import { sweepRefunds, dropUnpaid } from "@/lib/rewards/recognition";
 import { sendDue } from "@/lib/account/icount";
 import { ticketsHourly } from "@/lib/tickets/core";
 import { gigsHourly } from "@/lib/gigs/core";
@@ -30,6 +30,7 @@ export async function GET(req: Request) {
   const refs = (await sql`select r.referred_id from token_referrals r join "user" u on u.id = r.referred_id where r.qualification = 'pending' and u."emailVerified" limit 200`) as { referred_id: string }[];
   for (const r of refs) { await qualifyReferral(r.referred_id); n.referrals++; }
   await sweepRefunds();
+  await dropUnpaid();
   const shares = (await sql`select id::text, guarantee_entry_id from content_submissions where guarantee_entry_id is not null and guarantee_refund_entry_id is null
     and status in ('rejected', 'declined', 'spam', 'trash')`) as { id: string; guarantee_entry_id: number }[];
   for (const s of shares) {
