@@ -15,6 +15,9 @@ export async function markDone(uid: string) {
 
 /** A real count (signed in, or claimed after counting as a guest): 500 tokens once, plus the badge. */
 export async function reward(uid: string) {
+  // Members rewarded on WordPress (verified there) already have their 500 tokens in the imported ledger.
+  const [had] = (await sql`select 1 from member_icount where user_id = ${uid} and verified_at is not null`) as unknown[];
+  if (had) return 0;
   await sql`insert into member_icount (user_id, done_at, verified_at) values (${uid}, now(), now())
     on conflict (user_id) do update set done_at = coalesce(member_icount.done_at, now()), verified_at = coalesce(member_icount.verified_at, now()), updated_at = now()`;
   const got = await earn(uid, "icount", "icount", { note: "Counted in iCount" }).catch(() => 0);
