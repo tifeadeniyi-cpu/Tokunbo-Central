@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { dashboardHtml } from "@/lib/account/dashboard";
 import { TCDB_CSS, TCRW_CSS, TCDR_CSS, TCRW_JS } from "@/lib/account/assets";
+import { TCGB_CSS, TCGB_JS } from "@/lib/gigs/assets";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My Account", robots: { index: false, follow: false }, alternates: { canonical: "/my-account/" } };
@@ -23,9 +24,9 @@ export default async function MyAccountPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:wght@600;700&display=swap" />
-      <style dangerouslySetInnerHTML={{ __html: `${TCDB_CSS}\n${TCRW_CSS}\n${TCDR_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCDB_CSS}\n${TCRW_CSS}\n${TCDR_CSS}\n${TCGB_CSS}` }} />
       <div className="wrap" style={{ maxWidth: 1400 }} dangerouslySetInnerHTML={{ __html: html }} />
-      <script dangerouslySetInnerHTML={{ __html: `${TCRW_JS}\n${SIGNOUT_JS}` }} />
+      <script dangerouslySetInnerHTML={{ __html: `${TCRW_JS}\n${TCGB_JS}\n${SIGNOUT_JS}` }} />
     </>
   );
 }

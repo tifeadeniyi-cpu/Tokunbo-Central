@@ -7,6 +7,9 @@ import { personBySlug, profileHtml, isFollowing } from "@/lib/members/profile";
 import { TCPF_CSS, TCPF_JS, TCFL_CSS, TCFL_JS } from "@/lib/members/profile-assets";
 import { TCML_CSS } from "@/lib/members/settings-assets";
 import { strip } from "@/lib/write/core";
+import { profileWithGigs } from "@/lib/gigs/dash";
+import { viewer as gigViewer } from "@/lib/tickets/viewer";
+import { TCGP_CSS, TCGS_CSS, TCGX_CSS, TCGX_JS, TCGR_CSS, TCGB_CSS } from "@/lib/gigs/assets";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +25,13 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
   if (!p) notFound();
   const s = await auth.api.getSession({ headers: await headers() }).catch(() => null);
   const viewer = s?.user.id ?? null;
-  const html = await profileHtml(p, viewer, await isFollowing(viewer, p.id));
+  const h = await headers();
+  const html = await profileWithGigs(await profileHtml(p, viewer, await isFollowing(viewer, p.id)), p.id, await gigViewer(h));
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}\n${TCML_CSS}\n${TCIR_CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${TCPF_CSS}\n${TCFL_CSS}\n${TCML_CSS}\n${TCIR_CSS}\n${TCGP_CSS}\n${TCGS_CSS}\n${TCGX_CSS}\n${TCGR_CSS}\n${TCGB_CSS}` }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
-      <script dangerouslySetInnerHTML={{ __html: `${TCPF_JS}\n${TCFL_JS}` }} />
+      <script dangerouslySetInnerHTML={{ __html: `${TCPF_JS}\n${TCFL_JS}\n${TCGX_JS}` }} />
     </>
   );
 }

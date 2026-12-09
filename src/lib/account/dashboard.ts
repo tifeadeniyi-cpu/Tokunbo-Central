@@ -426,7 +426,9 @@ export async function dashboardHtml(v: Viewer, q: Q): Promise<string> {
     if (d.candidate || d.goals.includes("candidate")) stats.push(["apply", ap, "Job Applications", "Find opportunities", "/community/jobs/", "r"]);
     stats.push(["doc", nstory, "Stories", "Share your story", "/share-your-story/", "y"], ["save", sv, "Saved Jobs", "Browse jobs", "/community/jobs/", "o"]);
     o += `<div class="tcdb-stats" id="top">${stats.slice(0, 4).map((s) => `<a class="tcdb-st ${s[5]}" href="${esc(s[4])}"><span class="ic">${ic(s[0])}</span><div><b>${n0(s[1])}</b><span>${esc(s[2])}</span><em>${esc(s[3])} ${ic("arrow")}</em></div></a>`).join("")}</div>`;
-    o += `<main class="tcdb-main">${rc.html}${home(d, q)}<div class="tcdb-cards">`;
+    const { gigsBlock, calendarPanel } = await import("@/lib/gigs/dash");
+    const gigsHtml = (await gigsBlock(v.id, true).catch(() => "")) + (await calendarPanel(v.id, String(q.gcm ?? "").replace(/[^a-z]/g, "")).catch(() => ""));
+    o += `<main class="tcdb-main">${rc.html}${gigsHtml}${home(d, q)}<div class="tcdb-cards">`;
     const card = (id: string, im: number, title: string, mt: string, body: string, acts: string) => `<section class="tcdb-card" id="${id}"><span class="tcdb-ci" style="background-image:url(${img(im)})"></span><div class="tcdb-cb"><h2>${esc(title)}</h2><p class="tcdb-meta">${mt}</p>${body}<div class="tcdb-acts">${acts}</div></div></section>`;
     const btn = (label: string, url: string, cls = "b1") => `<a class="tcdb-${cls}" href="${esc(url)}">${esc(label)} ${ic("arrow")}</a>`;
     o += card("community", 3652, "Community Activity", `${ntop} discussions · ${nrep} replies`, `<p>${ntop ? "Keep the conversation going and connect with people in the diaspora." : "Join the conversation, share your experiences and connect with people in the diaspora."}</p>`, btn("Go to the Community", "/community/", "b1 red"));

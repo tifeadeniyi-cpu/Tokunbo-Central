@@ -84,3 +84,24 @@ onPaid("event_fee", {
     return a?.publication === "published" ? "Your listing fee is paid and your event is live. Manage tickets and attendees from your organiser dashboard." : "Your listing fee is paid and your event was sent for review. We usually approve first events within a day, and we’ll email you when it’s live.";
   },
 });
+
+// Gigs: the one-time listing fee for a gig (WordPress snippet 235, tc_payment_paid gig_fee). The gig goes live, or is held when the member is over their gig limit.
+onPaid("gig_fee", {
+  label: "Gig listing (one-time)",
+  run: async (p) => {
+    const { activate } = await import("@/lib/gigs/core");
+    await activate(Number(p.ref) || 0, "paid", p.sessionId);
+  },
+  resume: async (ref) => {
+    const { gigById, opts, MANAGE, q } = await import("@/lib/gigs/core");
+    const g = await gigById(Number(ref) || 0);
+    if (!g || g.paid || g.publication === "archived") return null;
+    const [u] = (await sql`select email from "user" where id = ${g.seller}`) as { email: string }[];
+    return u ? { type: "gig_fee", ref, amountMinor: (await opts()).fee, name: `Gig listing (one-time): ${g.title}`, email: u.email, userId: g.seller, cancelPath: q(MANAGE, { m: "feecancel" }), service: "gigs" } : null;
+  },
+  message: async (ref) => {
+    const { gigById } = await import("@/lib/gigs/core");
+    const g = await gigById(Number(ref) || 0);
+    return g?.meta.hold ? "Your listing fee is paid. The gig is saved but hidden because you have reached your gig limit." : "Your listing fee is paid and your gig is live. Set up payouts on My Gigs so members can book you.";
+  },
+});

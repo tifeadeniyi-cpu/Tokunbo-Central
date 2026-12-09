@@ -3,6 +3,7 @@ import { earnForPost, earnForSolved, takeBackPost, sweepListings, qualifyReferra
 import { sweepRefunds } from "@/lib/rewards/recognition";
 import { sendDue } from "@/lib/account/icount";
 import { ticketsHourly } from "@/lib/tickets/core";
+import { gigsHourly } from "@/lib/gigs/core";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -42,5 +43,7 @@ export async function GET(req: Request) {
   await sql`delete from icount_claims where created_at < now() - interval '31 days'`.catch(() => undefined);
   // Ticket orders: catch missed Stripe returns, release lapsed holds, send 24-hour reminders (WordPress tctx_daily).
   const tickets = await ticketsHourly().catch((e) => ({ error: String(e) }));
-  return Response.json({ ...n, icount, tickets });
+  // Gigs: settle missed booking returns, enforce gig limits, booking reminders (WordPress tcg_hourly + tcgb_cron).
+  const gigs = await gigsHourly().then(() => "ok", (e) => ({ error: String(e) }));
+  return Response.json({ ...n, icount, tickets, gigs });
 }
