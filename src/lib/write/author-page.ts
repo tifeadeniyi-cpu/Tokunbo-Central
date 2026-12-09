@@ -90,14 +90,19 @@ export const AUTHOR_JS = `document.querySelectorAll('.tcwp .sh').forEach(functio
 
 /** "Written by" box under a member's article (tcwp_box). */
 export async function authorBox(postId: number) {
-  const [r] = (await sql`select p.author_user_id uid from posts p where p.wp_id = ${postId}`) as { uid: string | null }[];
+  // Stories written on the new site carry author_user_id; WordPress posts are matched through the author's WordPress account.
+  const [r] = (await sql`select coalesce(p.author_user_id, (select u.id from "user" u where u."wpUserId" = p.author_wp_id limit 1)) uid,
+      (p.author_user_id is not null) member, (p.author_user_id is null and p.author_wp_id = 1) org
+    from posts p where p.wp_id = ${postId}`) as { uid: string | null; member: boolean; org: boolean }[];
   if (!r?.uid) return null;
   const p = await profileOf(r.uid);
   if (!p.slug) return null;
   const url = `/author/${p.slug}/`;
-  const html = `<div class="tcar-author tcwp-box">${avatar(p.name, p.image, 64, "tcar-av")}<div class="tx"><span>Written by</span><b><a href="${esc(url)}">${esc(p.name)}</a></b>${p.headline ? `<em>${esc(p.headline)}</em>` : ""}${p.bio ? `<p>${esc(trimWords(p.bio, 45))}</p>` : ""}${socialsHtml(p, 8)}</div><a class="tcar-btn ghost" href="${esc(url)}">View profile</a></div>`
+  const img = r.org ? SITE_ICON : p.image;
+  if (r.org && !p.bio) p.bio = "Real stories, practical tips and resources to help Africans abroad live, work and thrive.";
+  const html = `<div class="tcar-author tcwp-box">${avatar(p.name, img, 64, "tcar-av")}<div class="tx"><span>Written by</span><b><a href="${esc(url)}">${esc(p.name)}</a></b>${p.headline ? `<em>${esc(p.headline)}</em>` : ""}${p.bio ? `<p>${esc(trimWords(p.bio, 45))}</p>` : ""}${socialsHtml(p, 8)}</div><a class="tcar-btn ghost" href="${esc(url)}">View profile</a></div>`
     + `<p class="tcwp-wf">${icon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}Have a story to share? <a href="/write/">Write for Tokunbo Central</a></p>`;
-  return { name: p.name, url, html };
+  return { name: p.name, url, html, image: img, member: r.member, org: r.org };
 }
 
 /* Author box base styles from WordPress snippet 75 (article page layout); snippet 222's WP_CSS layers on top. */
