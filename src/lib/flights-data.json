@@ -1,0 +1,435 @@
+{
+"origins": [
+[
+"LON",
+"London",
+"GB",
+51.47,
+-0.45
+],
+[
+"MAN",
+"Manchester",
+"GB",
+53.35,
+-2.27
+],
+[
+"BHX",
+"Birmingham",
+"GB",
+52.45,
+-1.75
+],
+[
+"EDI",
+"Edinburgh",
+"GB",
+55.95,
+-3.36
+],
+[
+"YTO",
+"Toronto",
+"CA",
+43.68,
+-79.63
+],
+[
+"YMQ",
+"Montreal",
+"CA",
+45.47,
+-73.74
+],
+[
+"YOW",
+"Ottawa",
+"CA",
+45.32,
+-75.67
+],
+[
+"YYC",
+"Calgary",
+"CA",
+51.13,
+-114.01
+],
+[
+"YEG",
+"Edmonton",
+"CA",
+53.31,
+-113.58
+],
+[
+"YVR",
+"Vancouver",
+"CA",
+49.19,
+-123.18
+],
+[
+"NYC",
+"New York",
+"US",
+40.64,
+-73.78
+],
+[
+"WAS",
+"Washington DC",
+"US",
+38.95,
+-77.45
+],
+[
+"ATL",
+"Atlanta",
+"US",
+33.64,
+-84.43
+],
+[
+"HOU",
+"Houston",
+"US",
+29.98,
+-95.34
+],
+[
+"DFW",
+"Dallas",
+"US",
+32.9,
+-97.04
+],
+[
+"CHI",
+"Chicago",
+"US",
+41.98,
+-87.9
+],
+[
+"BOS",
+"Boston",
+"US",
+42.36,
+-71.01
+],
+[
+"MSP",
+"Minneapolis",
+"US",
+44.88,
+-93.22
+],
+[
+"LAX",
+"Los Angeles",
+"US",
+33.94,
+-118.41
+],
+[
+"SYD",
+"Sydney",
+"AU",
+-33.94,
+151.18
+],
+[
+"MEL",
+"Melbourne",
+"AU",
+-37.67,
+144.84
+],
+[
+"BNE",
+"Brisbane",
+"AU",
+-27.38,
+153.12
+],
+[
+"PER",
+"Perth",
+"AU",
+-31.94,
+115.97
+]
+],
+"dests": [
+[
+"LOS",
+"Lagos",
+"Nigeria",
+"NG",
+"ggoowwwowwgg",
+"Dry season runs November to March, with dusty Harmattan haze from December to February. The heaviest rains fall in June and July."
+],
+[
+"ACC",
+"Accra",
+"Ghana",
+"GH",
+"ggowwwooowgg",
+"Driest from November to March. The main rains come April to June, with shorter rains around October."
+],
+[
+"ABV",
+"Abuja",
+"Nigeria",
+"NG",
+"ggowwwwwwogg",
+"Dry and sunny from November to March; the rainy season runs roughly April to October."
+],
+[
+"NBO",
+"Nairobi",
+"Kenya",
+"KE",
+"ggwwwggggowo",
+"Best in the dry months of June to October and January to February. Long rains fall March to May."
+],
+[
+"JNB",
+"Johannesburg",
+"South Africa",
+"ZA",
+"oooggoooggoo",
+"Sunny, dry winters from May to September (cold nights). Summer brings warm days and afternoon storms."
+],
+[
+"CPT",
+"Cape Town",
+"South Africa",
+"ZA",
+"ggggowwwoogg",
+"Warm, dry summers from November to March. Winter, June to August, is cool and wet."
+],
+[
+"ADD",
+"Addis Ababa",
+"Ethiopia",
+"ET",
+"ggooowwwwggg",
+"Dry and bright from October to February. The main rains run June to September."
+],
+[
+"KGL",
+"Kigali",
+"Rwanda",
+"RW",
+"ggwwwggggwwo",
+"Driest from June to September and December to February."
+],
+[
+"EBB",
+"Entebbe (Kampala)",
+"Uganda",
+"UG",
+"ggwwwgggowwg",
+"Driest from June to August and December to February."
+],
+[
+"DAR",
+"Dar es Salaam",
+"Tanzania",
+"TZ",
+"ggwwwgggggoo",
+"Cooler and dry from June to October. Long rains fall March to May."
+],
+[
+"DSS",
+"Dakar",
+"Senegal",
+"SN",
+"gggggowwwogg",
+"Long dry season from November to June; rains fall July to October."
+],
+[
+"ABJ",
+"Abidjan",
+"Côte d’Ivoire",
+"CI",
+"ggoowwoooogg",
+"Most pleasant from December to February. The main rains fall May to July."
+],
+[
+"DLA",
+"Douala",
+"Cameroon",
+"CM",
+"ggoowwwwwwog",
+"Driest from December to February; very wet from June to October."
+],
+[
+"FIH",
+"Kinshasa",
+"DR Congo",
+"CD",
+"wwwwwggggwww",
+"The dry season runs June to September; the rest of the year is hot and rainy."
+],
+[
+"HRE",
+"Harare",
+"Zimbabwe",
+"ZW",
+"wwwogggggoww",
+"Dry from May to October, cool until August. Rains fall November to March."
+],
+[
+"CAI",
+"Cairo",
+"Egypt",
+"EG",
+"ggggowwwoggg",
+"Best from October to April. June to August is very hot."
+],
+[
+"CMN",
+"Casablanca",
+"Morocco",
+"MA",
+"ooogggoogggo",
+"Mild all year. Spring and autumn are ideal; winter brings some rain."
+]
+],
+"photos": {
+"HERO": [
+5117,
+"4300streetcar",
+"CC BY 4.0",
+"Japan_Airlines_Boeing_787-9_JA868J_silhouette_Feb_2025_1.jpg"
+],
+"LOS": [
+5118,
+"kopee15",
+"Public domain",
+"Lagos_skyline_with_marina.jpg"
+],
+"ACC": [
+5119,
+"Synth85",
+"CC BY-SA 4.0",
+"Accra_Skyline_-_Ghana.jpg"
+],
+"ABV": [
+5120,
+"Shiraz Chakera",
+"CC BY-SA 2.0",
+"AbujaNationalMosque.jpg"
+],
+"NBO": [
+5121,
+"Timothy A. Gonsalves",
+"CC BY-SA 4.0",
+"Buffalo_Nairobi_Skyline_Savannah_Kenya_May19_R1600769.jpg"
+],
+"JNB": [
+5122,
+"Frankbel",
+"CC BY-SA 4.0",
+"Johannesburg-city-skyline-night.jpg"
+],
+"CPT": [
+5123,
+"Daniel Case",
+"CC BY-SA 3.0",
+"Cape_Town_City_Bowl_and_Table_Mountain_at_dawn.jpg"
+],
+"ADD": [
+5124,
+"Simfan34",
+"CC BY-SA 3.0",
+"Addis_Ababa_skyline.jpg"
+],
+"KGL": [
+5125,
+"Dr Antoine R. Gasasira",
+"CC BY-SA 4.0",
+"Kigali.jpg"
+],
+"EBB": [
+5126,
+"Todd Huffman",
+"CC BY 2.0",
+"Kampala_skyline.jpg"
+],
+"DAR": [
+5127,
+"Ali Damji",
+"CC BY-SA 4.0",
+"Dar_es_Salaam_Skyline.jpg"
+],
+"DSS": [
+5128,
+"Fawaz.tairou",
+"CC BY 4.0",
+"Gor%C3%A9e_2024_-_coucher_de_soleil_sur_Dakar_-_25.jpg"
+],
+"ABJ": [
+5129,
+"abdallahh",
+"CC BY 2.0",
+"Plateau_Abidjan_de_nuit.jpg"
+],
+"DLA": [
+5130,
+"Emiliano Gandolfi",
+"CC BY-SA 3.0",
+"Douala_-_Ars%26Urbis_International_Workshop_-_Emiliano_Gandolfi_36.jpg"
+],
+"FIH": [
+5131,
+"ByaduniaEspoir",
+"CC BY-SA 4.0",
+"La_Gombe,_Kinshasa,_RDC.jpg"
+],
+"HRE": [
+5132,
+"Itaisibanda",
+"CC BY-SA 4.0",
+"View_of_Harare_from_Chiremba_road.jpg"
+],
+"CAI": [
+5133,
+"Vyacheslav Argenberg",
+"CC BY 4.0",
+"Cairo_skyline,_Nile_River,_Egypt.jpg"
+],
+"CMN": [
+5134,
+"Milamber’s portfolio",
+"CC BY 2.0",
+"Sunshine_on_mosque_Hassan_II_in_Casablanca,_Morocco_-_Flickr_-_Milamber%27s_portfolio.jpg"
+]
+},
+"icons": {
+"plane": "<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>",
+"pin": "<path d=\"M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.3\"/>",
+"cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M8 3v4M16 3v4M4 10h16\"/>",
+"tag": "<path d=\"M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/>",
+"search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/>",
+"bell": "<path d=\"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0\"/>",
+"arrow": "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
+"chart": "<path d=\"M5 20V12M10 20V6M15 20v-9M20 20V4\"/>",
+"info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5M12 8h.01\"/>",
+"sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
+"shield": "<path d=\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\"/><path d=\"M9 12l2 2 4-4\"/>",
+"globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18\"/>",
+"ppl": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20a6 6 0 0 1 12 0\"/><path d=\"M16 4.8a3.2 3.2 0 0 1 0 6.4M17.5 14.2A6 6 0 0 1 21 20\"/>",
+"down": "<path d=\"M6 9l6 6 6-6\"/>",
+"swap": "<path d=\"M4 8h13l-3-3M20 16H7l3 3\"/>",
+"bag": "<rect x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a3 3 0 0 1 6 0v2\"/>",
+"doc": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><path d=\"M8.5 17h7\"/>",
+"heart": "<path d=\"M12 20s-7.5-4.6-9.2-9.4C1.6 7 3.8 4 7 4c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.2 0 5.4 3 4.2 6.6C19.5 15.4 12 20 12 20z\"/>",
+"cash": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>",
+"phone": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/>"
+}
+}
