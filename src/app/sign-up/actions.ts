@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { hashPassword } from "better-auth/crypto";
 import { auth, authPool } from "@/lib/auth";
 import { accountMailReady } from "@/lib/mail";
-import { AFRICAN_COUNTRIES, RELATIONSHIPS } from "@/lib/origin";
+import { parseOrigin } from "@/lib/origin";
 import { allow, clientIp } from "@/lib/throttle";
 
 export type SignUpState = { error?: string; declined?: boolean; done?: { email: string; mailed: boolean } } | undefined;
@@ -17,30 +17,16 @@ export async function signUp(_prev: SignUpState, form: FormData): Promise<SignUp
   const username = str(form, "username", 60);
   const email = str(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
-  const country = str(form, "tc_origin", 80);
-  const town = str(form, "tc_origin_town", 60);
-  const yn = str(form, "tc_origin_yn", 5);
-  const rel = str(form, "tc_origin_rel", 60);
-  const fam = str(form, "tc_origin_fam", 80);
-  const famTown = str(form, "tc_origin_famtown", 60);
 
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(username))
     return { error: "Usernames are 3 to 30 letters or numbers (dots, dashes and underscores are fine). They show publicly, so don't use your email." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: "Please enter a valid email address." };
   if (password.length < 8 || password.length > 128) return { error: "Choose a password of at least 8 characters." };
 
-  let origin: { country: string; town: string | null; basis: "self" | "family"; relationship: string | null };
-  if (AFRICAN_COUNTRIES.includes(country)) {
-    if (town.length < 2) return { error: "Please add your town or city of origin." };
-    origin = { country, town, basis: "self", relationship: null };
-  } else if (country === "__none") {
-    if (yn === "no") return { declined: true };
-    if (yn !== "yes") return { error: "Please tell us if you are married to, or related to, someone of African origin." };
-    if (!RELATIONSHIPS.includes(rel) || !AFRICAN_COUNTRIES.includes(fam)) return { error: "Please choose your relationship and their country of origin." };
-    origin = { country: fam, town: famTown || null, basis: "family", relationship: rel };
-  } else {
-    return { error: "Please choose your country of origin." };
-  }
+  const po = parseOrigin(form);
+  if ("declined" in po) return { declined: true };
+  if ("error" in po) return { error: po.error };
+  const origin = po.origin;
 
   const ip = await clientIp();
   if (!(await allow(`signup:ip:${h(ip)}`, 5, 3600)) || !(await allow("signup:all", 40, 600)))
