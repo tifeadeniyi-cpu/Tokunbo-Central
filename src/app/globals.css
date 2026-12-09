@@ -445,3 +445,4 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 .tcf .tcf-hp{position:absolute;left:-9999px}.tcf-err{background:#fbeeee;border:1px solid #efcaca;padding:.8rem 1rem;border-radius:10px;color:#7a1f1f}
 .tcf-done{background:#eef5ea;border:1px solid #cfe0c6;padding:1rem 1.2rem;border-radius:12px}
 .content .tc-note{background:#FFF9EE;border-left:4px solid #6E1D2D;padding:.8rem 1rem;border-radius:6px}
+.custom-page .tc-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}.custom-page .tc-sec-more{font-weight:700;color:var(--wine)}

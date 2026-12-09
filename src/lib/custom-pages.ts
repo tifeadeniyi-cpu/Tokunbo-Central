@@ -4,12 +4,26 @@ import { relativize } from "@/lib/content";
 
 // WordPress pages built from hand-written HTML blocks (with their own styles and scripts) that the team wrote.
 // They are rendered as written, scripts included, so only pages listed here are trusted this way.
-export const CUSTOM_PAGES: Record<string, { title: string; description: string; image?: string; jsonLd?: () => object }> = {
+export const CUSTOM_PAGES: Record<string, { title: string; description: string; image?: string; h1?: string; jsonLd?: () => object }> = {
   "959": {
     title: "Diaspora Sounds: New Music by African Artists Abroad | Tokunbo Central",
     description: "Discover new music from African artists living abroad: gospel, Afro-worship, Afrobeats and soul. Stream on Spotify, Apple Music and YouTube. African artist in the diaspora? List your music here.",
     image: "/wp-content/uploads/2026/10/music-share-1024x684.jpg",
     jsonLd: () => musicLd(),
+  },
+  "960": {
+    title: "New Music Videos by African Artists in the Diaspora | Tokunbo Central",
+    description: "Watch the newest music videos from African artists in the UK, Canada, Europe, Australia and beyond. Get your music video featured on Tokunbo Central.",
+  },
+  "969": {
+    title: "Promote Your Music | For African Artists Abroad | Tokunbo Central",
+    description: "African artist living abroad? List and promote your new music on Tokunbo Central. Stories from $25, a one-month Artist Spotlight for $100, free artist profile claims or the full $250 promotion package, to reach the African diaspora.",
+    jsonLd: () => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: MUSIC_FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }),
+  },
+  "157": {
+    title: "Businesses – Tokunbo Central",
+    h1: "Businesses",
+    description: "African-owned businesses, founders and the ideas building wealth in the diaspora.",
   },
   "931": {
     title: "African Fashion Inspiration for Women, Men & Kids | Tokunbo Central",
@@ -73,6 +87,12 @@ export async function renderCustomPage(raw: string) {
   let h = raw;
   const lp = [...h.matchAll(/<!--\s*wp:latest-posts\s*(\{[\s\S]*?\})?\s*\/-->/g)];
   for (const m of lp) h = h.replace(m[0], await latestPosts(m[1] ? JSON.parse(m[1]) : {}));
+  // Query loops (e.g. the Businesses page's "Business stories" grid) show the newest posts in their categories.
+  const ql = [...h.matchAll(/<!--\s*wp:query\s*(\{[\s\S]*?\})\s*-->[\s\S]*?<!--\s*\/wp:query\s*-->/g)];
+  for (const m of ql) {
+    const q = (JSON.parse(m[1]!) as { query?: { perPage?: number; taxQuery?: { category?: number[] } } }).query ?? {};
+    h = h.replace(m[0], await latestPosts({ categories: (q.taxQuery?.category ?? []).map((id) => ({ id })), postsToShow: q.perPage ?? 9 }));
+  }
   h = h.replace(/<!--\s*\/?wp:[\s\S]*?-->/g, "");
   h = h.replace(/\[tc_music_faq\]/g, `<div class="tc-faq">${MUSIC_FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`);
   return relativize(h).trim();

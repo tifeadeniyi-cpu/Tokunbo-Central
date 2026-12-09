@@ -64,6 +64,7 @@ export default async function AppPage({ params }: { params: Promise<{ id: string
   return (
     <div className="wrap custom-page">
       {json && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(json) }} />}
+      {CUSTOM_PAGES[id]?.h1 && <h1>{CUSTOM_PAGES[id].h1}</h1>}
       {/* Written by the site team in WordPress; its inline scripts run on page load. */}
       <div className="entry-content" dangerouslySetInnerHTML={{ __html: html }} />
     </div>

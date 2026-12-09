@@ -1,5 +1,5 @@
 /** WordPress pages (by id) that the new app renders itself; see src/lib/custom-pages.ts. */
-export const CUSTOM_PAGE_IDS = ["959", "931"];
+export const CUSTOM_PAGE_IDS = ["959", "931", "960", "969", "157"];
 
 /**
  * Plain WordPress pages (text, headings, lists, buttons; no forms or scripts) shown from their stored blocks:
