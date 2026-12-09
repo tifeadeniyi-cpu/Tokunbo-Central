@@ -55,7 +55,7 @@ export default async function Authors({ searchParams }: { searchParams: Promise<
             <thead><tr><th>Author</th><th>Status</th><th className="num">Stories</th><th className="num">Published</th><th className="num">In review</th><th className="wide-only">Last activity</th><th>Change status</th></tr></thead>
             <tbody>{rows.map((a) => (
               <tr key={a.user_id}>
-                <td><b>{a.name}</b><span className="sub">Author since {day(a.since)}</span></td>
+                <td><b>{a.name}</b><span className="sub">Author since {day(a.since)}{a.slug ? <> · <a href={`/author/${encodeURIComponent(a.slug)}/`} target="_blank" rel="noopener">Public page</a></> : null}</span></td>
                 <td><span className={`pill ${LABEL[a.status]?.[1] ?? "muted"}`}>{LABEL[a.status]?.[0] ?? a.status}</span><span className="sub">{LABEL[a.status]?.[2]}</span></td>
                 <td className="num"><a href={link("/manage/content/", {}, { owner: "members", q: a.name })}>{a.total}</a></td>
                 <td className="num">{a.published}</td>
