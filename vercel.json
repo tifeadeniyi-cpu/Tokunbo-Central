@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/candidate-alerts/",
       "schedule": "20 13 * * *"
+    },
+    {
+      "path": "/api/cron/fx/",
+      "schedule": "13 * * * *"
     }
   ]
 }
