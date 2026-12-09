@@ -6,6 +6,7 @@ import { sql } from "@/lib/db";
 import { allow } from "@/lib/throttle";
 import { sendAccountMail } from "@/lib/mail";
 import { textToHtml } from "@/lib/forum";
+import { storyCommented } from "@/lib/notify";
 import { slugify } from "@/lib/admin/content";
 import {
   authorRow, authorState, authorUrl, cats, ensureProfile, fromLocal, getMe, isEditor, mdt, PLATFORMS, story, words, nextPostId, type Me, type Idea,
@@ -244,6 +245,8 @@ async function act(action: string, f: FormData): Promise<Response> {
       if (!r) fail("That story could not be found.");
       await sql`insert into forum_posts (topic_id, parent_id, user_id, body, created_at, modified_at) values (${r!.topic}, ${r!.parent}, ${me.id}, ${textToHtml(text)}, now(), now())`;
       await sql`update forum_topics set last_post_at = now() where id = ${r!.topic}`;
+      const [pp] = (await sql`select path from posts where wp_id = ${Number(s(f, "post")) || 0}`) as { path: string }[];
+      await storyCommented(Number(s(f, "post")) || 0, me.id, text, r!.parent, `${pp?.path ?? "/"}#tcdz-comments`);
       return ok({ msg: "Reply posted." });
     }
     const show = s(f, "show") === "1";

@@ -6,7 +6,7 @@ import { breadcrumbLd, ld, trimDesc } from "@/lib/seo";
 import { authorBox } from "@/lib/write/author-page";
 import { WP_CSS } from "@/lib/write/assets";
 import { readHtml } from "@/lib/write/render";
-import { SITE_ICON } from "@/lib/write/core";
+import { SITE_ICON, words } from "@/lib/write/core";
 import { TCAR_CSS, TCDZ_CSS, TCDZ_JS } from "@/lib/article/assets";
 import { headerHtml, shareHtml, insertAsk, tagsHtml, sidebarHtml, TCAR_JS } from "@/lib/article/layout";
 import { commentsHtml, dzSide } from "@/lib/article/dz";
@@ -35,7 +35,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const date = p.published_at ? new Date(p.published_at).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Chicago" }) : "";
   const box = await authorBox(id);
   const body = box?.member ? readHtml(blocksToHtml(raw)) : blocksToHtml(raw);
-  const minutes = Math.max(1, Math.round(stripTags(body).split(/\s+/).length / 220));
+  const minutes = Math.max(1, Math.round(words(body) / 220));
   const dek = stripTags(p.excerpt_html);
   const cat = p.categories.find((c) => c.slug !== "uncategorized" && c.slug !== "businesses") ?? p.categories[0] ?? null;
   const [cms, tags, side] = await Promise.all([commentsHtml(id, p.path), tagsHtml(id), dzSide(id, stripTags(p.title))]);

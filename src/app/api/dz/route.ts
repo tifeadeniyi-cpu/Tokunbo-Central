@@ -6,6 +6,7 @@ import { slugify, textToHtml } from "@/lib/forum";
 import { avatar } from "@/lib/write/core";
 import { artTopic, commentsData, commentsList, forumForPost } from "@/lib/article/dz";
 import { subscribe } from "@/app/home-actions";
+import { storyCommented } from "@/lib/notify";
 
 /* Article comments, likes, Save and newsletter: the actions WordPress served through admin-ajax (tcdz_*) and tc/v1 (save-story). */
 
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
       await sql`insert into forum_posts (topic_id, parent_id, user_id, body, created_at, modified_at) values (${tid}, ${parent || null}, ${m.id}, ${body}, now(), now())`;
       await sql`update forum_topics set last_post_at = now() where id = ${tid}`;
     }
+    await storyCommented(pid, m.id, txt, parent || null, `${p.path}#tcdz-comments`);
     revalidatePath(`/ported/post/${pid}`);
     revalidatePath("/community/");
     revalidatePath("/community/recent/");

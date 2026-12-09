@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { slugify, textToHtml, TYPE_TAGS } from "@/lib/forum";
 import { STAFF_ROLES } from "@/lib/staff";
+import { forumReplied, topicStarted } from "@/lib/notify";
 
 type Result = { error?: string; ok?: boolean } | undefined;
 
@@ -39,8 +40,9 @@ export async function reply(_prev: Result, form: FormData): Promise<Result> {
     where t.id = ${topicId} and t.status = 'publish' and not t.private`) as { closed: boolean; forum_slug: string }[];
   if (!t) return { error: "This conversation is no longer available." };
   if (t.closed && !m.staff) return { error: "This conversation is closed to new replies." };
-  await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at) values (${topicId}, ${m.id}, ${textToHtml(body)}, now(), now())`;
+  const [np] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at) values (${topicId}, ${m.id}, ${textToHtml(body)}, now(), now()) returning id::text`) as { id: string }[];
   await sql`update forum_topics set last_post_at = now() where id = ${topicId}`;
+  await forumReplied(topicId, np!.id, m.id, body);
   refresh(topicId, t.forum_slug);
   return { ok: true };
 }
@@ -68,6 +70,7 @@ export async function createTopic(_prev: Result, form: FormData): Promise<Result
   const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags)
     values (${f.id}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${tags}) returning id::text`) as { id: string }[];
   await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first) values (${t!.id}, ${m.id}, ${textToHtml(body)}, now(), now(), true)`;
+  await topicStarted(t!.id, m.id, title, body);
   refresh(t!.id, forumSlug);
   redirect(`/community/${forumSlug}/${slug}/`);
 }

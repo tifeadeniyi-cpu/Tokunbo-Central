@@ -16,6 +16,8 @@ export function siteOrigin() {
 const FOOTER = "\n\nTokunbo Central\nAfrican roots. Global living.\nQuestions? Reply to this email or write to info@tokunbocentral.com.";
 
 export async function sendAccountMail(to: string, subject: string, text: string, replyTo = "info@tokunbocentral.com"): Promise<boolean> {
+  // Site emails to a member also show in their notification centre (sign-in, password and similar emails are skipped).
+  await import("@/lib/notify").then((n) => n.notifyFromEmail(to, subject, text)).catch(() => {});
   if (!accountMailReady()) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
