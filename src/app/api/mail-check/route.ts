@@ -1,3 +1,4 @@
+import { promises as dns } from "node:dns";
 import { sql } from "@/lib/db";
 import { accountMailReady, sendAccountMail } from "@/lib/mail";
 
@@ -33,6 +34,16 @@ export async function GET(req: Request) {
       records = { status: d.status, region: d.region, records: d.records };
     }
   }
+  // Public DNS for the domain, to see where its records are managed and whether the Resend ones are in.
+  const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return String((e as { code?: string }).code ?? "error"); } };
+  const dnsInfo = new URL(req.url).searchParams.get("dns") === "1" ? {
+    ns: await q(() => dns.resolveNs("tokunbocentral.com")),
+    mx: await q(() => dns.resolveMx("tokunbocentral.com")),
+    dkim: await q(() => dns.resolveTxt("resend._domainkey.tokunbocentral.com")),
+    sendMx: await q(() => dns.resolveMx("send.tokunbocentral.com")),
+    sendTxt: await q(() => dns.resolveTxt("send.tokunbocentral.com")),
+    dmarc: await q(() => dns.resolveTxt("_dmarc.tokunbocentral.com")),
+  } : null;
   let sent: boolean | string = "not requested";
   if (new URL(req.url).searchParams.get("send") === "1") {
     await sql`create table if not exists mail_check_log (at timestamptz not null default now())`;
@@ -43,5 +54,5 @@ export async function GET(req: Request) {
       sent = await sendAccountMail("info@tokunbocentral.com", "Test email from the new Tokunbo Central site", "This is a one-off test sent after connecting Resend to the new site on Vercel. No action is needed.");
     }
   }
-  return Response.json({ ready: accountMailReady(), fromDomain, apiStatus, domains, sent, records }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ready: accountMailReady(), fromDomain, apiStatus, domains, sent, records, dnsInfo }, { headers: { "Cache-Control": "no-store" } });
 }
