@@ -16,6 +16,23 @@ export async function GET(req: Request) {
     apiStatus = r?.status ?? -1;
     if (r?.ok) domains = (((await r.json()) as { data?: { name: string; status: string }[] }).data ?? []).map((d) => ({ name: d.name, status: d.status }));
   }
+  // ?add=1 adds tokunbocentral.com (fixed) to Resend once and returns the DNS records it needs (not secret).
+  let records: unknown = null;
+  if (process.env.RESEND_API_KEY && new URL(req.url).searchParams.get("add") === "1") {
+    const H = { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" };
+    const list = (await (await fetch("https://api.resend.com/domains", { headers: H })).json()) as { data?: { id: string; name: string }[] };
+    let id = list.data?.find((d) => d.name === "tokunbocentral.com")?.id;
+    if (!id) {
+      const c = await fetch("https://api.resend.com/domains", { method: "POST", headers: H, body: JSON.stringify({ name: "tokunbocentral.com" }) });
+      const j = (await c.json()) as { id?: string; message?: string };
+      if (!c.ok) records = { error: c.status, message: j.message ?? "" };
+      id = j.id;
+    }
+    if (id) {
+      const d = (await (await fetch(`https://api.resend.com/domains/${id}`, { headers: H })).json()) as { status?: string; region?: string; records?: { record: string; name: string; type: string; value: string; priority?: number; status: string }[] };
+      records = { status: d.status, region: d.region, records: d.records };
+    }
+  }
   let sent: boolean | string = "not requested";
   if (new URL(req.url).searchParams.get("send") === "1") {
     await sql`create table if not exists mail_check_log (at timestamptz not null default now())`;
@@ -26,5 +43,5 @@ export async function GET(req: Request) {
       sent = await sendAccountMail("info@tokunbocentral.com", "Test email from the new Tokunbo Central site", "This is a one-off test sent after connecting Resend to the new site on Vercel. No action is needed.");
     }
   }
-  return Response.json({ ready: accountMailReady(), fromDomain, apiStatus, domains, sent }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ready: accountMailReady(), fromDomain, apiStatus, domains, sent, records }, { headers: { "Cache-Control": "no-store" } });
 }
