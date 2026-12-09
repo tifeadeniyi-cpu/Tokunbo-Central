@@ -1,0 +1,1647 @@
+{
+ "125": {
+  "id": 125,
+  "slug": "share-your-story",
+  "submit": "Share my story",
+  "thanks": "<p><strong>Thank you for trusting us with your story.</strong></p><p>Our team reads every submission. If you asked for a reply, we will email you within 5 business days. If you chose social media or the website, we will let you know before anything is posted.</p>",
+  "subject": "New story submission #{submission_id}: {select-1}",
+  "fields": [
+   {
+    "id": "section-1",
+    "type": "section",
+    "label": "About you"
+   },
+   {
+    "id": "name-1",
+    "type": "name",
+    "label": "Your name",
+    "first": "First name",
+    "last": "Last name (optional)",
+    "required": true,
+    "lastRequired": false
+   },
+   {
+    "id": "email-1",
+    "type": "email",
+    "label": "Your email",
+    "required": true,
+    "placeholder": "So we can reply to you. Never shared."
+   },
+   {
+    "id": "text-1",
+    "type": "text",
+    "label": "Where do you live now?",
+    "required": true,
+    "placeholder": "City, country (e.g. Houston, USA)"
+   },
+   {
+    "id": "text-2",
+    "type": "text",
+    "label": "Where are you from originally? (optional)",
+    "placeholder": "e.g. Lagos, Nigeria"
+   },
+   {
+    "id": "text-3",
+    "type": "text",
+    "label": "Instagram or TikTok handle (optional)",
+    "placeholder": "@yourhandle, so we can tag you if you want"
+   },
+   {
+    "id": "section-2",
+    "type": "section",
+    "label": "Your story"
+   },
+   {
+    "id": "select-1",
+    "type": "select",
+    "label": "What is your story about?",
+    "required": true,
+    "placeholder": "Choose the closest topic",
+    "options": [
+     [
+      "Japa: moving and settling abroad",
+      "japa-moving-and-settling-abroad"
+     ],
+     [
+      "Work, career and side hustles",
+      "work-career-and-side-hustles"
+     ],
+     [
+      "Immigration, visas and papers",
+      "immigration-visas-and-papers"
+     ],
+     [
+      "Money, housing and bills",
+      "money-housing-and-bills"
+     ],
+     [
+      "Love, marriage and family",
+      "love-marriage-and-family"
+     ],
+     [
+      "Raising children abroad",
+      "raising-children-abroad"
+     ],
+     [
+      "Culture, identity and language",
+      "culture-identity-and-language"
+     ],
+     [
+      "Food and home cooking",
+      "food-and-home-cooking"
+     ],
+     [
+      "Owambe and celebrations",
+      "owambe-and-celebrations"
+     ],
+     [
+      "Business and entrepreneurship",
+      "business-and-entrepreneurship"
+     ],
+     [
+      "Wahala: a problem I need advice on",
+      "wahala-a-problem-i-need-advice-on"
+     ],
+     [
+      "A win or milestone to celebrate",
+      "a-win-or-milestone-to-celebrate"
+     ],
+     [
+      "Something else",
+      "something-else"
+     ]
+    ]
+   },
+   {
+    "id": "text-4",
+    "type": "text",
+    "label": "Give your story a title (optional)",
+    "placeholder": "e.g. My first winter in Toronto"
+   },
+   {
+    "id": "textarea-1",
+    "type": "textarea",
+    "label": "Tell us your story",
+    "required": true,
+    "placeholder": "What happened, how it made you feel, and what you learned or need help with. Write it the way you would tell a friend.",
+    "limit": 5000,
+    "limitType": "characters"
+   },
+   {
+    "id": "section-3",
+    "type": "section",
+    "label": "What would you like us to do with it?"
+   },
+   {
+    "id": "checkbox-1",
+    "type": "checkbox",
+    "label": "Choose one or more",
+    "required": true,
+    "options": [
+     [
+      "Review it and reply to me privately with advice",
+      "review-it-and-reply-to-me-privately-with-advice"
+     ],
+     [
+      "Share it on Tokunbo Central social media for community advice and reactions",
+      "share-it-on-tokunbo-central-social-media-for-community-advice-and-reactions"
+     ],
+     [
+      "Feature it as a story on the Tokunbo Central website",
+      "feature-it-as-a-story-on-the-tokunbo-central-website"
+     ],
+     [
+      "Invite me for a video, podcast or live interview",
+      "invite-me-for-a-video-podcast-or-live-interview"
+     ],
+     [
+      "Connect me with a business or professional in the Tokunbo Directory who can help",
+      "connect-me-with-a-business-or-professional-in-the-tokunbo-directory-who-can-help"
+     ],
+     [
+      "Just read it, no reply needed",
+      "just-read-it-no-reply-needed"
+     ]
+    ]
+   },
+   {
+    "id": "radio-1",
+    "type": "radio",
+    "label": "If we share it, how should we credit you?",
+    "required": true,
+    "options": [
+     [
+      "Use my full name",
+      "use-my-full-name"
+     ],
+     [
+      "First name and city only",
+      "first-name-and-city-only"
+     ],
+     [
+      "Keep me anonymous",
+      "keep-me-anonymous"
+     ]
+    ]
+   },
+   {
+    "id": "upload-1",
+    "type": "upload",
+    "label": "Photos or a short video (optional)",
+    "description": "Up to 5 files, 50 MB each. Only send photos you are happy for us to use.",
+    "max": 5
+   },
+   {
+    "id": "url-1",
+    "type": "url",
+    "label": "Link to a longer video or post (optional)",
+    "placeholder": "YouTube, TikTok, Instagram or Google Drive link"
+   },
+   {
+    "id": "consent-1",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "This is my story, or I have permission to share it. I give Tokunbo Central permission to use it only in the ways I chose above. You may lightly edit it for length and clarity, and you will never publish my email address."
+   },
+   {
+    "id": "consent-2",
+    "type": "consent",
+    "label": "",
+    "consent": "Send me The Tokunbo Letter, our free newsletter for Africans abroad."
+   }
+  ]
+ },
+ "86": {
+  "id": 86,
+  "slug": "tokunbo-spotlight-nomination",
+  "submit": "Submit nomination and pay $25",
+  "thanks": "<p><strong>Thank you for your nomination!</strong></p><p>We have received it and will review it shortly. Once approved, your nominee will be featured in the Tokunbo Spotlight on the Tokunbo Central website and our social media pages.</p>",
+  "subject": "New Spotlight nomination #{submission_id}",
+  "fields": [
+   {
+    "id": "section-1",
+    "type": "section",
+    "label": "About you"
+   },
+   {
+    "id": "name-1",
+    "type": "name",
+    "label": "Your name",
+    "first": "First name",
+    "last": "Last name",
+    "required": true,
+    "lastRequired": true
+   },
+   {
+    "id": "email-1",
+    "type": "email",
+    "label": "Your email",
+    "required": true,
+    "placeholder": "you@example.com"
+   },
+   {
+    "id": "section-2",
+    "type": "section",
+    "label": "About your nominee"
+   },
+   {
+    "id": "name-2",
+    "type": "name",
+    "label": "Nominee's name",
+    "first": "First name",
+    "last": "Last name",
+    "required": true,
+    "lastRequired": true
+   },
+   {
+    "id": "text-1",
+    "type": "text",
+    "label": "City and country where they live",
+    "required": true,
+    "placeholder": "e.g. Houston, USA"
+   },
+   {
+    "id": "email-2",
+    "type": "email",
+    "label": "Nominee's email (optional)"
+   },
+   {
+    "id": "text-2",
+    "type": "text",
+    "label": "Nominee's social media handle (optional)",
+    "placeholder": "@handle"
+   },
+   {
+    "id": "select-1",
+    "type": "select",
+    "label": "Spotlight category",
+    "required": true,
+    "placeholder": "Select a category",
+    "options": [
+     [
+      "Pioneer or first in their field",
+      "pioneer-or-first-in-their-field"
+     ],
+     [
+      "Graduate or new professional",
+      "graduate-or-new-professional"
+     ],
+     [
+      "Community builder or volunteer",
+      "community-builder-or-volunteer"
+     ],
+     [
+      "Business owner or founder",
+      "business-owner-or-founder"
+     ],
+     [
+      "Health, education or public service",
+      "health-education-or-public-service"
+     ],
+     [
+      "Arts, culture or sports",
+      "arts-culture-or-sports"
+     ],
+     [
+      "Other",
+      "other"
+     ]
+    ]
+   },
+   {
+    "id": "textarea-1",
+    "type": "textarea",
+    "label": "Why do they deserve the Spotlight?",
+    "required": true,
+    "placeholder": "Tell us what they have achieved and how it has helped others.",
+    "limit": 2000,
+    "limitType": "characters"
+   },
+   {
+    "id": "upload-1",
+    "type": "upload",
+    "label": "Photos of the nominee (optional)",
+    "description": "Up to 3 photos, 10 MB each. JPG, PNG, WEBP or HEIC.",
+    "max": 3
+   },
+   {
+    "id": "upload-2",
+    "type": "upload",
+    "label": "Short video (optional)",
+    "description": "One video up to 100 MB (MP4 or MOV). For longer videos, paste a link below.",
+    "max": 1
+   },
+   {
+    "id": "url-1",
+    "type": "url",
+    "label": "Link to a longer video or more information (optional)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "consent-1",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "The information I have provided is accurate."
+   },
+   {
+    "id": "consent-2",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I have the nominee's permission to share their name, story, photos and video on the Tokunbo Central website and social media."
+   },
+   {
+    "id": "consent-3",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I understand the $25 nomination fee helps cover the logistics of producing a Spotlight that honours and dignifies the nominee (review, verification, writing, design and promotion) and helps keep out spam. The fee is non-refundable, and nominations are reviewed before anything is published."
+   }
+  ]
+ },
+ "411": {
+  "id": 411,
+  "slug": "submit-an-event",
+  "submit": "Submit my event",
+  "thanks": "<p><strong>Thank you! Your event has been submitted.</strong></p><p>Our team will review it and add it to Tokunbo Events, usually within 3 business days. If you asked about promotion, we will email you our current rates.</p>",
+  "subject": "New event submission #{submission_id}: {text-2}",
+  "fields": [
+   {
+    "id": "section-1",
+    "type": "section",
+    "label": "About you"
+   },
+   {
+    "id": "name-1",
+    "type": "name",
+    "label": "Your name",
+    "first": "First name",
+    "last": "Last name",
+    "required": true,
+    "lastRequired": false
+   },
+   {
+    "id": "email-1",
+    "type": "email",
+    "label": "Your email",
+    "required": true,
+    "placeholder": "So we can contact you about your listing"
+   },
+   {
+    "id": "text-1",
+    "type": "text",
+    "label": "Organisation or host (optional)",
+    "placeholder": "e.g. Nigerian Community Association of Calgary"
+   },
+   {
+    "id": "section-2",
+    "type": "section",
+    "label": "About the event"
+   },
+   {
+    "id": "text-2",
+    "type": "text",
+    "label": "Event name",
+    "required": true
+   },
+   {
+    "id": "select-1",
+    "type": "select",
+    "label": "Type of event",
+    "required": true,
+    "placeholder": "Choose one",
+    "options": [
+     [
+      "Festival or cultural celebration",
+      "festival-or-cultural-celebration"
+     ],
+     [
+      "Owambe, party or nightlife",
+      "owambe-party-or-nightlife"
+     ],
+     [
+      "Concert or live music",
+      "concert-or-live-music"
+     ],
+     [
+      "Food and drink",
+      "food-and-drink"
+     ],
+     [
+      "Business, networking or conference",
+      "business-networking-or-conference"
+     ],
+     [
+      "Awards or gala",
+      "awards-or-gala"
+     ],
+     [
+      "Fashion",
+      "fashion"
+     ],
+     [
+      "Faith or community gathering",
+      "faith-or-community-gathering"
+     ],
+     [
+      "Family or children",
+      "family-or-children"
+     ],
+     [
+      "Education or workshop",
+      "education-or-workshop"
+     ],
+     [
+      "Other",
+      "other"
+     ]
+    ]
+   },
+   {
+    "id": "text-3",
+    "type": "text",
+    "label": "Date(s)",
+    "required": true,
+    "placeholder": "e.g. Saturday 12 December 2026, or 18–20 November 2026"
+   },
+   {
+    "id": "text-4",
+    "type": "text",
+    "label": "Start and end time",
+    "required": true,
+    "placeholder": "e.g. 6:00 PM – 11:00 PM"
+   },
+   {
+    "id": "text-5",
+    "type": "text",
+    "label": "Venue name",
+    "required": true,
+    "placeholder": "Or \"Online\""
+   },
+   {
+    "id": "text-6",
+    "type": "text",
+    "label": "Street address"
+   },
+   {
+    "id": "text-7",
+    "type": "text",
+    "label": "City",
+    "required": true
+   },
+   {
+    "id": "select-2",
+    "type": "select",
+    "label": "Country",
+    "required": true,
+    "placeholder": "Choose a country",
+    "options": [
+     [
+      "United States",
+      "united-states"
+     ],
+     [
+      "United Kingdom",
+      "united-kingdom"
+     ],
+     [
+      "Canada",
+      "canada"
+     ],
+     [
+      "Ireland",
+      "ireland"
+     ],
+     [
+      "Australia",
+      "australia"
+     ],
+     [
+      "Germany",
+      "germany"
+     ],
+     [
+      "Netherlands",
+      "netherlands"
+     ],
+     [
+      "Belgium",
+      "belgium"
+     ],
+     [
+      "France",
+      "france"
+     ],
+     [
+      "Italy",
+      "italy"
+     ],
+     [
+      "Spain",
+      "spain"
+     ],
+     [
+      "United Arab Emirates",
+      "united-arab-emirates"
+     ],
+     [
+      "Nigeria",
+      "nigeria"
+     ],
+     [
+      "Ghana",
+      "ghana"
+     ],
+     [
+      "South Africa",
+      "south-africa"
+     ],
+     [
+      "Kenya",
+      "kenya"
+     ],
+     [
+      "Afghanistan",
+      "afghanistan"
+     ],
+     [
+      "Albania",
+      "albania"
+     ],
+     [
+      "Algeria",
+      "algeria"
+     ],
+     [
+      "Andorra",
+      "andorra"
+     ],
+     [
+      "Angola",
+      "angola"
+     ],
+     [
+      "Antigua and Barbuda",
+      "antigua-and-barbuda"
+     ],
+     [
+      "Argentina",
+      "argentina"
+     ],
+     [
+      "Armenia",
+      "armenia"
+     ],
+     [
+      "Aruba",
+      "aruba"
+     ],
+     [
+      "Austria",
+      "austria"
+     ],
+     [
+      "Azerbaijan",
+      "azerbaijan"
+     ],
+     [
+      "Bahamas",
+      "bahamas"
+     ],
+     [
+      "Bahrain",
+      "bahrain"
+     ],
+     [
+      "Bangladesh",
+      "bangladesh"
+     ],
+     [
+      "Barbados",
+      "barbados"
+     ],
+     [
+      "Belarus",
+      "belarus"
+     ],
+     [
+      "Belize",
+      "belize"
+     ],
+     [
+      "Benin",
+      "benin"
+     ],
+     [
+      "Bermuda",
+      "bermuda"
+     ],
+     [
+      "Bhutan",
+      "bhutan"
+     ],
+     [
+      "Bolivia",
+      "bolivia"
+     ],
+     [
+      "Bosnia and Herzegovina",
+      "bosnia-and-herzegovina"
+     ],
+     [
+      "Botswana",
+      "botswana"
+     ],
+     [
+      "Brazil",
+      "brazil"
+     ],
+     [
+      "Brunei",
+      "brunei"
+     ],
+     [
+      "Bulgaria",
+      "bulgaria"
+     ],
+     [
+      "Burkina Faso",
+      "burkina-faso"
+     ],
+     [
+      "Burundi",
+      "burundi"
+     ],
+     [
+      "Cabo Verde",
+      "cabo-verde"
+     ],
+     [
+      "Cambodia",
+      "cambodia"
+     ],
+     [
+      "Cameroon",
+      "cameroon"
+     ],
+     [
+      "Cayman Islands",
+      "cayman-islands"
+     ],
+     [
+      "Central African Republic",
+      "central-african-republic"
+     ],
+     [
+      "Chad",
+      "chad"
+     ],
+     [
+      "Chile",
+      "chile"
+     ],
+     [
+      "China",
+      "china"
+     ],
+     [
+      "Colombia",
+      "colombia"
+     ],
+     [
+      "Comoros",
+      "comoros"
+     ],
+     [
+      "Congo",
+      "congo"
+     ],
+     [
+      "Costa Rica",
+      "costa-rica"
+     ],
+     [
+      "Croatia",
+      "croatia"
+     ],
+     [
+      "Cuba",
+      "cuba"
+     ],
+     [
+      "Curaçao",
+      "curacao"
+     ],
+     [
+      "Cyprus",
+      "cyprus"
+     ],
+     [
+      "Czechia",
+      "czechia"
+     ],
+     [
+      "Côte d'Ivoire",
+      "cote-divoire"
+     ],
+     [
+      "DR Congo",
+      "dr-congo"
+     ],
+     [
+      "Denmark",
+      "denmark"
+     ],
+     [
+      "Djibouti",
+      "djibouti"
+     ],
+     [
+      "Dominica",
+      "dominica"
+     ],
+     [
+      "Dominican Republic",
+      "dominican-republic"
+     ],
+     [
+      "Ecuador",
+      "ecuador"
+     ],
+     [
+      "Egypt",
+      "egypt"
+     ],
+     [
+      "El Salvador",
+      "el-salvador"
+     ],
+     [
+      "Equatorial Guinea",
+      "equatorial-guinea"
+     ],
+     [
+      "Eritrea",
+      "eritrea"
+     ],
+     [
+      "Estonia",
+      "estonia"
+     ],
+     [
+      "Eswatini",
+      "eswatini"
+     ],
+     [
+      "Ethiopia",
+      "ethiopia"
+     ],
+     [
+      "Fiji",
+      "fiji"
+     ],
+     [
+      "Finland",
+      "finland"
+     ],
+     [
+      "French Guiana",
+      "french-guiana"
+     ],
+     [
+      "Gabon",
+      "gabon"
+     ],
+     [
+      "Gambia",
+      "gambia"
+     ],
+     [
+      "Georgia",
+      "georgia"
+     ],
+     [
+      "Gibraltar",
+      "gibraltar"
+     ],
+     [
+      "Greece",
+      "greece"
+     ],
+     [
+      "Grenada",
+      "grenada"
+     ],
+     [
+      "Guadeloupe",
+      "guadeloupe"
+     ],
+     [
+      "Guatemala",
+      "guatemala"
+     ],
+     [
+      "Guernsey",
+      "guernsey"
+     ],
+     [
+      "Guinea",
+      "guinea"
+     ],
+     [
+      "Guinea-Bissau",
+      "guinea-bissau"
+     ],
+     [
+      "Guyana",
+      "guyana"
+     ],
+     [
+      "Haiti",
+      "haiti"
+     ],
+     [
+      "Honduras",
+      "honduras"
+     ],
+     [
+      "Hong Kong",
+      "hong-kong"
+     ],
+     [
+      "Hungary",
+      "hungary"
+     ],
+     [
+      "Iceland",
+      "iceland"
+     ],
+     [
+      "India",
+      "india"
+     ],
+     [
+      "Indonesia",
+      "indonesia"
+     ],
+     [
+      "Iran",
+      "iran"
+     ],
+     [
+      "Iraq",
+      "iraq"
+     ],
+     [
+      "Isle of Man",
+      "isle-of-man"
+     ],
+     [
+      "Israel",
+      "israel"
+     ],
+     [
+      "Jamaica",
+      "jamaica"
+     ],
+     [
+      "Japan",
+      "japan"
+     ],
+     [
+      "Jersey",
+      "jersey"
+     ],
+     [
+      "Jordan",
+      "jordan"
+     ],
+     [
+      "Kazakhstan",
+      "kazakhstan"
+     ],
+     [
+      "Kiribati",
+      "kiribati"
+     ],
+     [
+      "Kuwait",
+      "kuwait"
+     ],
+     [
+      "Kyrgyzstan",
+      "kyrgyzstan"
+     ],
+     [
+      "Laos",
+      "laos"
+     ],
+     [
+      "Latvia",
+      "latvia"
+     ],
+     [
+      "Lebanon",
+      "lebanon"
+     ],
+     [
+      "Lesotho",
+      "lesotho"
+     ],
+     [
+      "Liberia",
+      "liberia"
+     ],
+     [
+      "Libya",
+      "libya"
+     ],
+     [
+      "Liechtenstein",
+      "liechtenstein"
+     ],
+     [
+      "Lithuania",
+      "lithuania"
+     ],
+     [
+      "Luxembourg",
+      "luxembourg"
+     ],
+     [
+      "Macau",
+      "macau"
+     ],
+     [
+      "Madagascar",
+      "madagascar"
+     ],
+     [
+      "Malawi",
+      "malawi"
+     ],
+     [
+      "Malaysia",
+      "malaysia"
+     ],
+     [
+      "Maldives",
+      "maldives"
+     ],
+     [
+      "Mali",
+      "mali"
+     ],
+     [
+      "Malta",
+      "malta"
+     ],
+     [
+      "Marshall Islands",
+      "marshall-islands"
+     ],
+     [
+      "Martinique",
+      "martinique"
+     ],
+     [
+      "Mauritania",
+      "mauritania"
+     ],
+     [
+      "Mauritius",
+      "mauritius"
+     ],
+     [
+      "Mexico",
+      "mexico"
+     ],
+     [
+      "Micronesia",
+      "micronesia"
+     ],
+     [
+      "Moldova",
+      "moldova"
+     ],
+     [
+      "Monaco",
+      "monaco"
+     ],
+     [
+      "Mongolia",
+      "mongolia"
+     ],
+     [
+      "Montenegro",
+      "montenegro"
+     ],
+     [
+      "Morocco",
+      "morocco"
+     ],
+     [
+      "Mozambique",
+      "mozambique"
+     ],
+     [
+      "Myanmar",
+      "myanmar"
+     ],
+     [
+      "Namibia",
+      "namibia"
+     ],
+     [
+      "Nauru",
+      "nauru"
+     ],
+     [
+      "Nepal",
+      "nepal"
+     ],
+     [
+      "New Zealand",
+      "new-zealand"
+     ],
+     [
+      "Nicaragua",
+      "nicaragua"
+     ],
+     [
+      "Niger",
+      "niger"
+     ],
+     [
+      "North Korea",
+      "north-korea"
+     ],
+     [
+      "North Macedonia",
+      "north-macedonia"
+     ],
+     [
+      "Norway",
+      "norway"
+     ],
+     [
+      "Oman",
+      "oman"
+     ],
+     [
+      "Pakistan",
+      "pakistan"
+     ],
+     [
+      "Palau",
+      "palau"
+     ],
+     [
+      "Palestine",
+      "palestine"
+     ],
+     [
+      "Panama",
+      "panama"
+     ],
+     [
+      "Papua New Guinea",
+      "papua-new-guinea"
+     ],
+     [
+      "Paraguay",
+      "paraguay"
+     ],
+     [
+      "Peru",
+      "peru"
+     ],
+     [
+      "Philippines",
+      "philippines"
+     ],
+     [
+      "Poland",
+      "poland"
+     ],
+     [
+      "Portugal",
+      "portugal"
+     ],
+     [
+      "Puerto Rico",
+      "puerto-rico"
+     ],
+     [
+      "Qatar",
+      "qatar"
+     ],
+     [
+      "Romania",
+      "romania"
+     ],
+     [
+      "Russia",
+      "russia"
+     ],
+     [
+      "Rwanda",
+      "rwanda"
+     ],
+     [
+      "Réunion",
+      "reunion"
+     ],
+     [
+      "Samoa",
+      "samoa"
+     ],
+     [
+      "San Marino",
+      "san-marino"
+     ],
+     [
+      "Sao Tome and Principe",
+      "sao-tome-and-principe"
+     ],
+     [
+      "Saudi Arabia",
+      "saudi-arabia"
+     ],
+     [
+      "Senegal",
+      "senegal"
+     ],
+     [
+      "Serbia",
+      "serbia"
+     ],
+     [
+      "Seychelles",
+      "seychelles"
+     ],
+     [
+      "Sierra Leone",
+      "sierra-leone"
+     ],
+     [
+      "Singapore",
+      "singapore"
+     ],
+     [
+      "Slovakia",
+      "slovakia"
+     ],
+     [
+      "Slovenia",
+      "slovenia"
+     ],
+     [
+      "Solomon Islands",
+      "solomon-islands"
+     ],
+     [
+      "Somalia",
+      "somalia"
+     ],
+     [
+      "South Korea",
+      "south-korea"
+     ],
+     [
+      "South Sudan",
+      "south-sudan"
+     ],
+     [
+      "Sri Lanka",
+      "sri-lanka"
+     ],
+     [
+      "St Kitts and Nevis",
+      "st-kitts-and-nevis"
+     ],
+     [
+      "St Lucia",
+      "st-lucia"
+     ],
+     [
+      "St Vincent and the Grenadines",
+      "st-vincent-and-the-grenadines"
+     ],
+     [
+      "Sudan",
+      "sudan"
+     ],
+     [
+      "Suriname",
+      "suriname"
+     ],
+     [
+      "Sweden",
+      "sweden"
+     ],
+     [
+      "Switzerland",
+      "switzerland"
+     ],
+     [
+      "Syria",
+      "syria"
+     ],
+     [
+      "Taiwan",
+      "taiwan"
+     ],
+     [
+      "Tajikistan",
+      "tajikistan"
+     ],
+     [
+      "Tanzania",
+      "tanzania"
+     ],
+     [
+      "Thailand",
+      "thailand"
+     ],
+     [
+      "Timor-Leste",
+      "timor-leste"
+     ],
+     [
+      "Togo",
+      "togo"
+     ],
+     [
+      "Tonga",
+      "tonga"
+     ],
+     [
+      "Trinidad and Tobago",
+      "trinidad-and-tobago"
+     ],
+     [
+      "Tunisia",
+      "tunisia"
+     ],
+     [
+      "Turkmenistan",
+      "turkmenistan"
+     ],
+     [
+      "Tuvalu",
+      "tuvalu"
+     ],
+     [
+      "Türkiye",
+      "turkiye"
+     ],
+     [
+      "Uganda",
+      "uganda"
+     ],
+     [
+      "Ukraine",
+      "ukraine"
+     ],
+     [
+      "Uruguay",
+      "uruguay"
+     ],
+     [
+      "Uzbekistan",
+      "uzbekistan"
+     ],
+     [
+      "Vanuatu",
+      "vanuatu"
+     ],
+     [
+      "Venezuela",
+      "venezuela"
+     ],
+     [
+      "Vietnam",
+      "vietnam"
+     ],
+     [
+      "Yemen",
+      "yemen"
+     ],
+     [
+      "Zambia",
+      "zambia"
+     ],
+     [
+      "Zimbabwe",
+      "zimbabwe"
+     ]
+    ]
+   },
+   {
+    "id": "url-1",
+    "type": "url",
+    "label": "Ticket or event link",
+    "required": true,
+    "placeholder": "Eventbrite, website or social media link"
+   },
+   {
+    "id": "text-8",
+    "type": "text",
+    "label": "Ticket price",
+    "placeholder": "e.g. Free, $25, £15–£40"
+   },
+   {
+    "id": "textarea-1",
+    "type": "textarea",
+    "label": "Describe your event",
+    "required": true,
+    "placeholder": "What will happen, who it is for, performers or speakers, dress code.",
+    "limit": 1500,
+    "limitType": "characters"
+   },
+   {
+    "id": "upload-1",
+    "type": "upload",
+    "label": "Event flyer or photo (optional)",
+    "description": "Up to 3 images, 10 MB each.",
+    "max": 3
+   },
+   {
+    "id": "checkbox-1",
+    "type": "checkbox",
+    "label": "Want more people to see it? (optional)",
+    "options": [
+     [
+      "I am interested in promoting my event on the Tokunbo Central homepage",
+      "i-am-interested-in-promoting-my-event-on-the-tokunbo-central-homepage"
+     ],
+     [
+      "I am interested in a feature in The Tokunbo Letter newsletter",
+      "i-am-interested-in-a-feature-in-the-tokunbo-letter-newsletter"
+     ],
+     [
+      "I am interested in promotion on Tokunbo Central social media",
+      "i-am-interested-in-promotion-on-tokunbo-central-social-media"
+     ]
+    ]
+   },
+   {
+    "id": "consent-1",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I am the organiser or have permission to share this event, and the details are accurate. I understand Tokunbo Central reviews every listing and may edit it for clarity before publishing."
+   }
+  ]
+ },
+ "87": {
+  "id": 87,
+  "slug": "business-directory-submission",
+  "submit": "Continue to secure payment ($15)",
+  "thanks": "<p><strong>Thank you! Your business has been submitted.</strong></p><p>We will review your listing and publish it in the Tokunbo Central directory once it is approved.</p>",
+  "subject": "New directory submission #{submission_id}",
+  "fields": [
+   {
+    "id": "section-1",
+    "type": "section",
+    "label": "About you"
+   },
+   {
+    "id": "name-1",
+    "type": "name",
+    "label": "Your name",
+    "first": "First name",
+    "last": "Last name",
+    "required": true,
+    "lastRequired": true
+   },
+   {
+    "id": "email-1",
+    "type": "email",
+    "label": "Your email",
+    "required": true,
+    "placeholder": "you@example.com"
+   },
+   {
+    "id": "phone-1",
+    "type": "phone",
+    "label": "Your phone number"
+   },
+   {
+    "id": "text-1",
+    "type": "text",
+    "label": "Your role in the business",
+    "placeholder": "e.g. Owner, Manager"
+   },
+   {
+    "id": "section-2",
+    "type": "section",
+    "label": "About the business"
+   },
+   {
+    "id": "text-2",
+    "type": "text",
+    "label": "Business name",
+    "required": true
+   },
+   {
+    "id": "select-1",
+    "type": "select",
+    "label": "Service category",
+    "required": true,
+    "placeholder": "Select a category",
+    "options": [
+     [
+      "Immigration and legal services",
+      "immigration-and-legal-services"
+     ],
+     [
+      "Nigerian passport assistance",
+      "nigerian-passport-assistance"
+     ],
+     [
+      "NIN registration guidance",
+      "nin-registration-guidance"
+     ],
+     [
+      "Consular document assistance",
+      "consular-document-assistance"
+     ],
+     [
+      "University admission assistance",
+      "university-admission-assistance"
+     ],
+     [
+      "Education and tutoring",
+      "education-and-tutoring"
+     ],
+     [
+      "Accounting and taxation",
+      "accounting-and-taxation"
+     ],
+     [
+      "Business consulting",
+      "business-consulting"
+     ],
+     [
+      "Real estate",
+      "real-estate"
+     ],
+     [
+      "Insurance",
+      "insurance"
+     ],
+     [
+      "Travel and relocation",
+      "travel-and-relocation"
+     ],
+     [
+      "African catering",
+      "african-catering"
+     ],
+     [
+      "Beauty and personal care",
+      "beauty-and-personal-care"
+     ],
+     [
+      "Event planning",
+      "event-planning"
+     ],
+     [
+      "Transportation",
+      "transportation"
+     ],
+     [
+      "Home services",
+      "home-services"
+     ],
+     [
+      "Restaurants",
+      "restaurants"
+     ],
+     [
+      "African Groceries",
+      "african-groceries"
+     ],
+     [
+      "Other professional services",
+      "other-professional-services"
+     ]
+    ]
+   },
+   {
+    "id": "textarea-1",
+    "type": "textarea",
+    "label": "Describe your business",
+    "required": true,
+    "placeholder": "What you offer, who you serve and what makes you special.",
+    "limit": 1000,
+    "limitType": "characters"
+   },
+   {
+    "id": "text-3",
+    "type": "text",
+    "label": "Street address (leave blank if online only)"
+   },
+   {
+    "id": "text-4",
+    "type": "text",
+    "label": "City",
+    "required": true
+   },
+   {
+    "id": "text-5",
+    "type": "text",
+    "label": "State or province"
+   },
+   {
+    "id": "text-6",
+    "type": "text",
+    "label": "Country",
+    "required": true,
+    "placeholder": "e.g. United States"
+   },
+   {
+    "id": "url-7",
+    "type": "url",
+    "label": "Google Business Profile link for your business",
+    "required": true,
+    "placeholder": "https://share.google/…",
+    "description": "<span class=\"tc-gm-help\">How to get it: search Google for your business name and city. On your Google Business Profile (the box with your photos, hours and reviews, on the right on a computer or at the top on a phone), tap <b>Share</b>, then <b>Copy link</b>, and paste it here. <a href=\"https://www.google.com/search?q=my+business\" target=\"_blank\" rel=\"noopener\">Search Google for your business ↗</a><br>No Google Business Profile yet? <a href=\"https://business.google.com/\" target=\"_blank\" rel=\"noopener\">Create one free</a>, then paste the link here.</span>"
+   },
+   {
+    "id": "phone-2",
+    "type": "phone",
+    "label": "Business phone"
+   },
+   {
+    "id": "email-2",
+    "type": "email",
+    "label": "Business email",
+    "placeholder": "hello@yourbusiness.com"
+   },
+   {
+    "id": "url-1",
+    "type": "url",
+    "label": "Website or online shop",
+    "placeholder": "https://"
+   },
+   {
+    "id": "text-7",
+    "type": "text",
+    "label": "Instagram, TikTok or Facebook handle",
+    "placeholder": "@handle"
+   },
+   {
+    "id": "textarea-2",
+    "type": "textarea",
+    "label": "Opening hours (optional)",
+    "placeholder": "e.g. Mon to Sat, 9am to 7pm"
+   },
+   {
+    "id": "upload-1",
+    "type": "upload",
+    "label": "Logo and photos",
+    "description": "Up to 5 images, 10 MB each: your logo, products, shop or team.",
+    "max": 5
+   },
+   {
+    "id": "upload-2",
+    "type": "upload",
+    "label": "Short promo video (optional)",
+    "description": "One video up to 100 MB (MP4 or MOV). For longer videos, paste a link below.",
+    "max": 1
+   },
+   {
+    "id": "url-2",
+    "type": "url",
+    "label": "Link to a longer video (optional)",
+    "placeholder": "https://"
+   },
+   {
+    "id": "consent-1",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I own this business or am authorized to list it, and the information I have provided is accurate."
+   },
+   {
+    "id": "consent-2",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I agree that these business details, photos and video will be shown publicly in the Tokunbo Central directory."
+   },
+   {
+    "id": "consent-3",
+    "type": "consent",
+    "label": "",
+    "required": true,
+    "consent": "I understand a Basic listing is a one-time $15 and goes live once payment is complete. It shows my business name, location, one photo and reviews."
+   }
+  ]
+ }
+}

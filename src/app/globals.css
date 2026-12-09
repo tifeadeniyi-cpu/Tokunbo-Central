@@ -429,3 +429,19 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 /* Contact form (WordPress snippet 42) */
 .tc-ctf form{display:grid;gap:.8rem;max-width:640px;font-family:Montserrat,sans-serif;background:#FAF7F2;border:1px solid #eadfcd;border-radius:14px;padding:1.1rem}.tc-ctf label{display:grid;gap:.3rem;font-weight:700;font-size:.9rem}.tc-ctf input,.tc-ctf select,.tc-ctf textarea{padding:.6rem;border:1px solid #DCC9B1;border-radius:10px;font:inherit;font-weight:400;background:#fff}.tc-ctrow{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}@media(max-width:600px){.tc-ctrow{grid-template-columns:1fr}}.tc-ctf button{justify-self:start;background:#581E30;color:#fff;border:0;border-radius:999px;padding:.65rem 1.3rem;font:inherit;font-weight:800;cursor:pointer}.tc-ctnote{font-size:.8rem;color:#6b5b4b;margin:0}
 .tc-ctf .tc-hp{position:absolute;left:-9999px}.tc-inqok{background:#eef5ea;border:1px solid #cfe0c6;padding:.8rem 1rem;border-radius:10px}.tc-inqerr{background:#fbeeee;border:1px solid #efcaca;padding:.8rem 1rem;border-radius:10px;color:#7a1f1f}
+
+/* Rebuilt Forminator forms (share your story, nominate, submit an event, list your business) */
+.tcf{max-width:720px;margin:1.2rem 0 2rem;font-family:Montserrat,sans-serif}
+.tcf form{display:grid;gap:1rem;background:#FAF7F2;border:1px solid #eadfcd;border-radius:14px;padding:1.3rem}
+.tcf label,.tcf fieldset{display:grid;gap:.35rem;font-weight:700;font-size:.92rem;color:#22301C;border:0;padding:0;margin:0}
+.tcf legend{font-weight:700;font-size:.92rem;margin-bottom:.35rem;padding:0}
+.tcf input:not([type=checkbox]):not([type=radio]),.tcf select,.tcf textarea{padding:.65rem;border:1px solid #DCC9B1;border-radius:10px;font:inherit;font-weight:400;background:#fff;width:100%;box-sizing:border-box}
+.tcf .tcf-row2{grid-template-columns:1fr 1fr;gap:.8rem}.tcf .tcf-row2 legend{grid-column:1/-1}@media(max-width:600px){.tcf .tcf-row2{grid-template-columns:1fr}}
+.tcf .tcf-sec{font-family:'Playfair Display',serif;font-size:1.2rem;margin:.6rem 0 0;color:#22301C;border-bottom:1px solid #eadfcd;padding-bottom:.3rem}
+.tcf .tcf-opt{display:flex;gap:.55rem;align-items:flex-start;font-weight:400}.tcf .tcf-opt input{margin-top:.25rem}
+.tcf .tcf-consent{font-size:.88rem}.tcf .tcf-help{font-weight:400;font-size:.82rem;color:#6b5b4b}.tcf .tcf-count{font-weight:400;font-size:.75rem;color:#8a7a6a;justify-self:end}
+.tcf .tcf-req{color:#6E1D2D;margin-left:.15rem}.tcf .tcf-upload{display:grid;gap:.3rem;font-size:.92rem;background:#fff;border:1px dashed #DCC9B1;border-radius:10px;padding:.8rem}
+.tcf button{justify-self:start;background:#581E30;color:#fff;border:0;border-radius:999px;padding:.75rem 1.5rem;font:inherit;font-weight:800;cursor:pointer}
+.tcf .tcf-hp{position:absolute;left:-9999px}.tcf-err{background:#fbeeee;border:1px solid #efcaca;padding:.8rem 1rem;border-radius:10px;color:#7a1f1f}
+.tcf-done{background:#eef5ea;border:1px solid #cfe0c6;padding:1rem 1.2rem;border-radius:12px}
+.content .tc-note{background:#FFF9EE;border-left:4px solid #6E1D2D;padding:.8rem 1rem;border-radius:6px}

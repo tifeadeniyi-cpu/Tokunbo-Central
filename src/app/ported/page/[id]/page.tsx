@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ContactForm } from "@/components/ContactForm";
 import { BeehiivForm } from "@/components/BeehiivForm";
+import { SiteForm } from "@/components/SiteForm";
+import { getSiteForm, PAID_FORMS } from "@/lib/site-forms";
 import type { Metadata } from "next";
 import { sql } from "@/lib/db";
 import { CUSTOM_PAGES, renderCustomPage } from "@/lib/custom-pages";
@@ -10,6 +12,8 @@ import { blocksToHtml, stripTags } from "@/lib/content";
 import { ld, trimDesc } from "@/lib/seo";
 
 export const revalidate = 300;
+
+const PAID_NOTE = "Card payment isn\u2019t switched on for the new site yet. We save your submission and our team emails you a secure payment link.";
 
 type Page = { path: string; title: string; content_raw: string; modified_at: string | null };
 
@@ -44,7 +48,12 @@ export default async function AppPage({ params }: { params: Promise<{ id: string
     return (
       <article className="article page-simple">
         <h1>{stripTags(p.title)}</h1>
-        <div className="content" dangerouslySetInnerHTML={{ __html: blocksToHtml(p.content_raw) }} />
+        {p.content_raw.split(/(\[forminator_form id="\d+"\])/).map((part, i) => {
+          const fid = /^\[forminator_form id="(\d+)"\]$/.exec(part)?.[1];
+          const def = fid ? getSiteForm(fid) : null;
+          if (fid) return def ? <Suspense key={i}><SiteForm def={def} paidNote={PAID_FORMS[def.id] ? PAID_NOTE : undefined} /></Suspense> : null;
+          return <div key={i} className="content" dangerouslySetInnerHTML={{ __html: blocksToHtml(part) }} />;
+        })}
         {/\[tc_contact_form\]/.test(p.content_raw) && <Suspense><ContactForm /></Suspense>}
         {beehiiv && <BeehiivForm id={beehiiv} />}
       </article>
