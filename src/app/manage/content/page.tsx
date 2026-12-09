@@ -30,8 +30,8 @@ export default async function Content({ searchParams }: { searchParams: Promise<
   const rows = all.filter((r) => (type === "all" || r.kind === type)
     && (!sp.status || r.workflow === sp.status)
     && (!sp.cat || r.category.toLowerCase().includes(sp.cat.toLowerCase()))
-    && (!sp.owner || r.owner_id === sp.owner || (sp.owner === "feed" && r.owner === "Feed"))
-    && (!q || `${r.title} ${r.owner} ${r.category}`.toLowerCase().includes(q))
+    && (!sp.owner || r.owner_id === sp.owner || (sp.owner === "feed" && r.owner === "Feed") || (sp.owner === "members" && Boolean(r.member_author)))
+    && (!q || `${r.title} ${r.owner} ${r.member_author ?? ""} ${r.category}`.toLowerCase().includes(q))
     && (!sp.from || (r.updated_at ?? "") >= sp.from)
     && (!sp.to || (r.updated_at ?? "").slice(0, 10) <= sp.to))
     .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
@@ -49,6 +49,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
       <div className="adm-head">
         <div><h1>Content &amp; Media</h1><p>Plan, review and publish stories that connect the diaspora.</p></div>
         <div className="actions">
+          <a className="btn-a ghost" href="/manage/content/authors/"><Icon name="users" size={18} /> Authors</a>
           <a className="btn-a wine" href="/manage/content/media/"><Icon name="image" size={18} /> Media library</a>
           <a className="btn-a" href={link(BASE, sp, { new: "1", open: undefined })}>Create content <Icon name="plus" size={18} /></a>
         </div>
@@ -68,7 +69,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         <input type="search" name="q" defaultValue={sp.q} placeholder="Search title, author or topic…" aria-label="Search content" />
         <select name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">Status: All statuses</option>{WORKFLOWS.map((w) => <option key={w} value={w}>{WF_LABEL[w]}</option>)}</select>
         <select name="cat" defaultValue={sp.cat ?? ""} aria-label="Category"><option value="">Category: All categories</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <select name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="feed">Feeds</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="members">Member stories (Write for Us)</option><option value="feed">Feeds</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <label className="sr-only" htmlFor="cfrom">Updated from</label><input id="cfrom" type="date" name="from" defaultValue={sp.from} />
         <label className="sr-only" htmlFor="cto">Updated to</label><input id="cto" type="date" name="to" defaultValue={sp.to} />
         <button className="btn-a ghost">Apply</button>
@@ -98,7 +99,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
                           <td><span className="cell-media">
                             {r.thumb ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={r.thumb} alt="" loading="lazy" /> : <span className="thumb"><Icon name={KIND_ICON[r.kind]} /></span>}
                             <span><a className="ttl" href={link(BASE, sp, { open: key, ptab: undefined, new: undefined })} dangerouslySetInnerHTML={{ __html: r.title || "(untitled)" }} />
-                              <span className="sub">{r.category} · {r.external ? "External link" : r.kind === "article" ? "Original article" : "Curated"}</span></span></span></td>
+                              <span className="sub">{r.category} · {r.member_author ? <>Member story by <b>{r.member_author}</b></> : r.external ? "External link" : r.kind === "article" ? "Original article" : "Curated"}</span></span></span></td>
                           <td style={{ whiteSpace: "nowrap" }}><Icon name={KIND_ICON[r.kind]} size={16} /> {KIND_LABEL[r.kind]}</td>
                           <td>{r.owner}</td>
                           <td><span className={`pill ${WF_TONE[r.workflow]}`}>{WF_LABEL[r.workflow]}</span></td>
@@ -182,7 +183,7 @@ async function Detail({ row, staff, sp, people, expanded }: { row: Row; staff: S
         <div style={{ minWidth: 0 }}>
           <div className="muted small">{prefix}-{isPost ? row.ref : row.ref.slice(-8)} · {row.kind === "article" ? (isNew ? "Original article (new site)" : "Original article (WordPress)") : `${KIND_LABEL[row.kind]} · ${row.category}`}</div>
           <h2 dangerouslySetInnerHTML={{ __html: row.title || "(untitled)" }} />
-          <div className="muted small"><Icon name="user" size={14} /> {row.owner} · {row.category}</div>
+          <div className="muted small"><Icon name="user" size={14} /> {row.member_author ? `Member story by ${row.member_author}` : row.owner} · {row.category}</div>
         </div>
         <span className={`pill ${WF_TONE[wf]}`} style={{ marginLeft: "auto" }}>{WF_LABEL[wf]}</span>
         <div className="x">
@@ -246,6 +247,7 @@ async function Detail({ row, staff, sp, people, expanded }: { row: Row; staff: S
           <form action={transition} data-warn>
             <H />
             <div className="field"><label htmlFor="treason">Note or reason <span className="muted">(required to request changes or unpublish)</span></label><input id="treason" name="reason" maxLength={1000} /></div>
+            {row.member_author && <p className="banner info small"><Icon name="mail" size={16} /><span><b>Member story by {row.member_author}.</b> If you request changes, this note is shown on their Write for Us dashboard and emailed to them, so write it for the author. Approving, scheduling and publishing also email them. Other notes stay staff-only.{String(ed.author_note ?? "") && <> Current note to the author: “{String(ed.author_note)}”</>}</span></p>}
             {isPost && (
               <div className="grid g2" style={{ gap: 10 }}>
                 <div className="field"><label htmlFor="twhen">Date and time</label><input id="twhen" type="datetime-local" name="when" defaultValue={utcToZonedInput(row.scheduled_for, tz)} /></div>

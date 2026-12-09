@@ -8,6 +8,8 @@ import { publishChecks, missingRequired } from "@/lib/admin/checks";
 import { NEW_POST_MIN, slugify, type Workflow } from "@/lib/admin/content";
 import { zonedToUtc, isZone } from "@/lib/admin/tz";
 import { done, text } from "@/lib/admin/work";
+import { queueMessage } from "@/lib/admin/outbox";
+import { siteOrigin } from "@/lib/mail";
 
 const FALLBACK = "/manage/content/";
 const SOURCES = ["post", "feed:diaspora-feed", "feed:fashion", "feed:music"];
@@ -138,6 +140,30 @@ export async function toggleContentCheck(form: FormData) {
   done(form, FALLBACK, had ? "Check cleared." : "Check confirmed.");
 }
 
+/**
+ * Write for Us: tells the member author about a decision on their story. Only the request-changes reason reaches
+ * them (as editorial_items.author_note); staff notes never do. Delivery goes through the outbox, so it's recorded
+ * and only sends where email is switched on.
+ */
+async function notifyAuthor(staff: Staff, ref: string, op: string, reason: string, scheduledFor?: string | null) {
+  const [a] = (await sql`select u.id, u.name, u.email, p.title, p.path, p.slug from posts p join "user" u on u.id = to_jsonb(p) ->> 'author_user_id' where p.wp_id = ${ref}`) as { id: string; name: string; email: string; title: string; path: string; slug: string }[];
+  if (!a) return "";
+  if (op === "request_changes") await sql`update editorial_items set author_note = ${reason}, author_note_at = now() where source = 'post' and ref = ${ref}`;
+  if (!a.email) return "";
+  const title = a.title.replace(/<[^>]+>/g, "").replace(/&#8217;/g, "’").replace(/&amp;/g, "&").slice(0, 140) || "your story";
+  const dash = `${siteOrigin()}/write/`;
+  const first = (a.name || "").split(/\s+/)[0] || "there";
+  const when = scheduledFor ? new Date(scheduledFor).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }) + " UTC" : "";
+  const m = op === "request_changes" ? { subject: `Changes requested: ${title}`, body: `Hi ${first},\n\nThanks for your story "${title}". Our editors have asked for a few changes before it can be published:\n\n${reason}\n\nYou can update it and send it back from your Write for Us dashboard: ${dash}` }
+    : op === "approve" ? { subject: `Approved: ${title}`, body: `Hi ${first},\n\nGood news: your story "${title}" has been approved. We'll let you know when it's scheduled or published.\n\nYour dashboard: ${dash}` }
+    : op === "schedule" ? { subject: `Scheduled: ${title}`, body: `Hi ${first},\n\nYour story "${title}" is scheduled to go live on ${when}.\n\nYour dashboard: ${dash}` }
+    : op === "publish" ? { subject: `Published: ${title}`, body: `Hi ${first},\n\nYour story "${title}" is now live on Tokunbo Central: ${siteOrigin()}${a.path && !a.path.startsWith("/?") ? a.path : `/${a.slug}/`}\n\nThank you for writing for the community.\n\nYour dashboard: ${dash}` }
+    : null;
+  if (!m) return "";
+  const r = await queueMessage(staff, { toUserId: a.id, toAddress: a.email, subject: m.subject, body: m.body + "\n\nTokunbo Central\nAfrican roots. Global living.", objectType: "content", objectId: `post:${ref}` });
+  return r.status === "sent" ? " The author was emailed." : r.status === "not_sent" ? ` The author wasn't emailed: ${r.note}` : r.status === "failed" ? " Emailing the author failed; see the message log." : "";
+}
+
 const NEEDS_PUBLISH = new Set(["request_changes", "approve", "schedule", "publish", "unpublish", "archive", "restore"]);
 
 /** Moves an item through the editorial workflow. Publishing and scheduling re-check the checklist on the server. */
@@ -206,8 +232,15 @@ export async function transition(form: FormData) {
   if (!r.length) done(form, FALLBACK, "Someone else changed this item while you had it open. Reload to see their change.", "err");
   if (reason) await addNote(staff, "content", key, `${op.replace("_", " ")}: ${reason}`);
   await audit(staff, { action: `content.${op}`, type: "content", id: key, reason, before: { workflow: wf }, after: { workflow: next } });
+  let mailed = "";
+  if (isNew && ["request_changes", "approve", "schedule", "publish"].includes(op)) {
+    try {
+      const [s] = (await sql`select scheduled_for from editorial_items where source = 'post' and ref = ${ref}`) as { scheduled_for: string | null }[];
+      mailed = await notifyAuthor(staff, ref, op, reason, s?.scheduled_for);
+    } catch (e) { console.error("[content] author notice failed", e instanceof Error ? e.name : e); mailed = " The author couldn't be notified."; }
+  }
   refresh();
-  done(form, FALLBACK, msg);
+  done(form, FALLBACK, msg + mailed);
 }
 
 /** Records a correction on a published item, with the reason, as a revision and in the audit log. */
