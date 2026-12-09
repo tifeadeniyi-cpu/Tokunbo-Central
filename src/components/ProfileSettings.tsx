@@ -27,6 +27,7 @@ export function ProfileSettings() {
     const onClick = (e: MouseEvent) => {
       if (w.tcpsOpen) return; // the window's own script handles clicks once loaded
       const t = e.target as Element;
+      if (t.closest("#tcpcb,[data-tcfp]")) return; // the "Finish my profile" pop-up handles these
       const o = t.closest("[data-tcps],[data-tcml-open]") ?? t.closest('a[href*="/participant/"][href$="/account/"],a[href*="/participant/"][href$="/account"]');
       if (!o) return;
       e.preventDefault(); e.stopImmediatePropagation();

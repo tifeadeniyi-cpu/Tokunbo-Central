@@ -62,9 +62,9 @@ export async function dialogHtml(uid: string) {
   return o + `</div></div>`;
 }
 
-class Fail extends Error {}
+export class Fail extends Error {}
 const SIGS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-async function upload(uid: string, f: FormData, key: string): Promise<string> {
+export async function upload(uid: string, f: FormData, key: string): Promise<string> {
   const file = f.get(key);
   if (!(file instanceof File) || !file.size) return "";
   if (file.size > 8 * 1024 * 1024) throw new Fail("Please choose an image under 8 MB.");

@@ -3,6 +3,7 @@ import { AccountLink } from "@/components/AccountLink";
 import { NotifBell } from "@/components/NotifBell";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { VisitPing } from "@/components/VisitPing";
+import { ProfileNudge } from "@/components/ProfileNudge";
 
 export function SiteHeader() {
   return (
@@ -44,6 +45,7 @@ export function SiteHeader() {
         <NotifBell />
         <ProfileSettings />
         <VisitPing />
+        <ProfileNudge />
       </div>
     </header>
   );
