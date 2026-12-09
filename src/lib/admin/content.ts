@@ -21,26 +21,29 @@ export const WF_TONE: Record<Workflow, string> = { draft: "muted", in_review: "w
 export type Row = {
   source: string; ref: string; kind: Kind; title: string; category: string; external: boolean; owner: string; owner_id: string | null;
   workflow: Workflow; updated_at: string | null; thumb: string | null; href: string | null; scheduled_for: string | null; timezone: string; published_at: string | null; editable: boolean;
+  /** Set for member stories from Write for Us (posts.author_user_id). */
+  member_author?: string | null;
 };
 
 type Overlay = { source: string; ref: string; workflow: Workflow; owner_id: string | null; owner: string | null; scheduled_for: string | null; timezone: string; updated_at: string; title: string | null; hidden: boolean | null };
 
 export async function articleRows(): Promise<Row[]> {
   const rows = (await sql`select p.wp_id::text ref, p.title, p.path, p.status, p.published_at, p.modified_at, m.source_url thumb,
-      coalesce(e.owner_id, u.id) owner_id, coalesce(eo.name, u.name, 'WordPress') owner, e.workflow, e.scheduled_for, coalesce(e.timezone, 'America/Chicago') timezone, e.updated_at e_updated, e.is_external,
+      coalesce(e.owner_id, u.id) owner_id, coalesce(eo.name, u.name, 'WordPress') owner, e.workflow, e.scheduled_for, coalesce(e.timezone, 'America/Chicago') timezone, e.updated_at e_updated, e.is_external, au.name member_author,
       (select string_agg(t.name, ', ') from post_terms pt join terms t on t.wp_id = pt.term_wp_id and t.taxonomy = pt.taxonomy where pt.post_wp_id = p.wp_id and pt.taxonomy = 'category') cats
     from posts p left join media m on m.wp_id = p.featured_media_wp left join "user" u on u."wpUserId" = p.author_wp_id
     left join editorial_items e on e.source = 'post' and e.ref = p.wp_id::text left join "user" eo on eo.id = e.owner_id
+    left join "user" au on au.id = to_jsonb(p) ->> 'author_user_id'
     where p.status in ('publish', 'future', 'draft', 'pending', 'private')`) as {
     ref: string; title: string; path: string; status: string; published_at: string | null; modified_at: string | null; thumb: string | null; owner_id: string | null; owner: string;
-    workflow: Workflow | null; scheduled_for: string | null; timezone: string; e_updated: string | null; is_external: boolean | null; cats: string | null }[];
+    workflow: Workflow | null; scheduled_for: string | null; timezone: string; e_updated: string | null; is_external: boolean | null; cats: string | null; member_author: string | null }[];
   return rows.map((r) => {
     const derived: Workflow = r.status === "publish" ? "published" : r.status === "future" ? "scheduled" : "draft";
     const workflow = r.workflow ?? derived;
     const updated = [iso(r.modified_at), iso(r.e_updated)].filter(Boolean).sort().pop() ?? iso(r.published_at);
     return { source: "post", ref: r.ref, kind: "article" as const, title: r.title, category: r.cats ?? "Uncategorised", external: Boolean(r.is_external), owner: r.owner, owner_id: r.owner_id,
       workflow, updated_at: updated ?? null, thumb: r.thumb, href: r.status === "publish" && !r.path.startsWith("/?") ? r.path : null,
-      scheduled_for: iso(r.scheduled_for) ?? (r.status === "future" ? iso(r.published_at) : null), timezone: r.timezone, published_at: iso(r.published_at), editable: Number(r.ref) >= NEW_POST_MIN };
+      scheduled_for: iso(r.scheduled_for) ?? (r.status === "future" ? iso(r.published_at) : null), timezone: r.timezone, published_at: iso(r.published_at), editable: Number(r.ref) >= NEW_POST_MIN, member_author: r.member_author };
   });
 }
 
