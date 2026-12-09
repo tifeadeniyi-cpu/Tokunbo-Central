@@ -38,6 +38,8 @@ export async function queueMessage(actor: Staff, m: OutboxInput): Promise<Outbox
     return { id: prev!.id, status: prev!.status, note: prev!.status_note, duplicate: true };
   }
   const id = rows[0]!.id;
+  // Member-facing messages also appear in the member's notification centre, whether or not email is switched on.
+  await import("@/lib/notify").then((n) => n.notifyFromEmail(m.toAddress, m.subject, m.body)).catch(() => {});
   if (blocker) {
     await audit(actor, { action: "message.not_sent", type: m.objectType, id: m.objectId, reason: blocker, after: { outbox: id } });
     return { id, status: "not_sent", note: blocker, duplicate: false };
