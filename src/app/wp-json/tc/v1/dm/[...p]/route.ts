@@ -101,7 +101,7 @@ export async function GET(req: Request, { params }: Ctx) {
     if (term.length < 2) return json({ users: [] });
     if (!(await allow(`dmu:${m.id}`, 120, 3600))) return err("Too many searches. Please wait a little.", 429);
     const t = term.replace(/[%_\\]/g, "");
-    const ids = (await sql`select id from "user" where id <> ${m.id} and (name ilike ${"%" + t + "%"} or username ilike ${"%" + t + "%"})
+    const ids = (await sql`select id from "user" where id <> ${m.id} and (name ilike ${"%" + t + "%"} or exists (select 1 from member_profiles mp where mp.user_id = "user".id and mp.slug ilike ${"%" + t + "%"}))
       order by (name ilike ${t + "%"}) desc, name asc limit 40`) as { id: string }[];
     const out = [];
     for (const { id } of ids) {
@@ -121,7 +121,7 @@ export async function GET(req: Request, { params }: Ctx) {
 
   if (p[0] === "resolve") {
     const slugs = (q.get("slugs") ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean).slice(0, 40);
-    const rows = slugs.length ? (await sql`select id, lower(username) slug from "user" where lower(username) = any(${slugs}::text[]) and id <> ${m.id}`) as { id: string; slug: string }[] : [];
+    const rows = slugs.length ? (await sql`select user_id id, lower(slug) slug from member_profiles where lower(slug) = any(${slugs}::text[]) and user_id <> ${m.id}`) as { id: string; slug: string }[] : [];
     const out: Record<string, unknown> = {};
     for (const r of rows) out[r.slug] = { id: r.id, can: (await canMessage(m.id, r.id, Boolean(await findConv(m.id, r.id)))) === "", conn: await connState(m.id, r.id) };
     return json(out);

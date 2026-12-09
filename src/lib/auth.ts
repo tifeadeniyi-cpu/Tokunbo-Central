@@ -60,6 +60,17 @@ export const auth = betterAuth({
             await pool.query(`insert into notifications (user_id, type, title, body, url) values ($1, 'account', 'Welcome to Tokunbo Central!', $2, '/people/')`,
               [user.id, "Finish your profile, find people to connect with, join the conversation in Community and be counted in iCount."]);
           } catch { /* notifications table missing */ }
+          // Public profile address (/participant/{slug}/), made from the display name, never the email.
+          try {
+            const base = (user.name || "member").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "member";
+            for (let i = 1; i < 60; i++) {
+              const slug = i === 1 ? base : `${base}-${i}`;
+              const r = await pool.query(`insert into member_profiles (user_id, slug) values ($1, $2) on conflict do nothing`, [user.id, slug]);
+              if (r.rowCount) break;
+              const has = await pool.query(`select 1 from member_profiles where user_id = $1`, [user.id]);
+              if (has.rowCount) break;
+            }
+          } catch { /* member_profiles table missing */ }
         },
       },
     },

@@ -56,11 +56,11 @@ export function decText(s: string) {
 
 /* ---------- members ---------- */
 export type U = { id: string; name: string; avatar: string; url: string };
-type Row = { id: string; name: string; image: string | null; username: string | null };
-const out = (r: Row | undefined): U => (r ? { id: r.id, name: dec(r.name), avatar: avatarSrc(r.name, r.image), url: r.username ? `/participant/${encodeURIComponent(r.username.toLowerCase())}/` : "" } : { id: "", name: "Former member", avatar: "", url: "" });
+type Row = { id: string; name: string; image: string | null; slug: string | null };
+const out = (r: Row | undefined): U => (r ? { id: r.id, name: dec(r.name), avatar: avatarSrc(r.name, r.image), url: r.slug ? `/participant/${encodeURIComponent(r.slug)}/` : "" } : { id: "", name: "Former member", avatar: "", url: "" });
 
 export async function users(ids: string[]): Promise<Map<string, U>> {
-  const rows = ids.length ? (await sql`select id, name, image, username from "user" where id = any(${ids}::text[])`) as Row[] : [];
+  const rows = ids.length ? (await sql`select u.id, u.name, u.image, p.slug from "user" u left join member_profiles p on p.user_id = u.id where u.id = any(${ids}::text[])`) as Row[] : [];
   const m = new Map(rows.map((r) => [r.id, out(r)]));
   for (const i of ids) if (!m.has(i)) m.set(i, out(undefined));
   return m;

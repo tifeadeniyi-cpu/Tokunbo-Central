@@ -40,9 +40,9 @@ export async function GET(req: Request, { params }: Ctx) {
     if (!(await allow(`pp:${m.id}`, 300, 3600))) return err("Too many searches. Please wait a little.", 429, "tc_conn");
     const like = `%${term.replace(/[%_\\]/g, "")}%`;
     const blocked = await blocks(m.id);
-    const ids = (await sql`select u.id from "user" u left join member_settings s on s.user_id = u.id
+    const ids = (await sql`select u.id from "user" u left join member_settings s on s.user_id = u.id left join member_profiles mp on mp.user_id = u.id
       where u.id <> ${m.id} and coalesce(s.dm_allow, 'all') <> 'none' and not (u.id = any(${blocked}::text[]))
-        and (${term} = '' or u.name ilike ${like} or u.username ilike ${like} or s.location ilike ${like})
+        and (${term} = '' or u.name ilike ${like} or mp.slug ilike ${like} or s.location ilike ${like})
       order by u."createdAt" desc limit ${per + 1} offset ${(page - 1) * per}`) as { id: string }[];
     const pageIds = ids.slice(0, per).map((r) => r.id);
     const ppl = await people(pageIds);
