@@ -1,10 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { sql } from "@/lib/db";
 import { decodeEntities, getJson, getText, parseFeed, pool } from "@/lib/feeds/http";
 
 // Ported from the WordPress snippet "TC: Fashion feed (Pinterest boards + style news)". Same JSON shape.
 
-const BOARDS: [string, string, "women" | "men" | "kids"][] = [
+type Board = [string, string, "women" | "men" | "kids"];
+export const DEFAULT_BOARDS: Board[] = [
   ["stylaa_app/owambe-styles", "owambe", "women"], ["toplyn18/owambe-styles", "owambe", "women"], ["amosutolulope/owambe-styles", "owambe", "women"],
   ["pinterestnig/aso-ebi", "asoebi", "women"], ["nigerianwedding/asoebi-styles", "asoebi", "women"], ["queeneth_jamez/aso-ebi-styles", "asoebi", "women"], ["helenabebor/aso-ebi-lace-styles", "asoebi", "women"], ["eniolakazeem/aso-ebi", "asoebi", "women"],
   ["asther03/ankara-styles", "ankara", "women"], ["doreenmammah/ankara-styles", "ankara", "women"], ["a_bunyan/african-print-dress-ideas", "ankara", "women"], ["mabel_babygirl/african-print-dress-designs", "ankara", "women"],
@@ -31,6 +33,10 @@ type Look = { id: string; cat: string; who: string; title: string; img: string; 
 export async function buildFashion() {
   const stat: Record<string, string | number> = {};
   const seen = new Set<string>();
+  // The daily fashion task can replace the board list (admin_settings 'fashion_boards'); otherwise the WordPress list.
+  let cfg: { value: Board[] } | undefined;
+  try { [cfg] = (await sql`select value from admin_settings where key = 'fashion_boards'`) as { value: Board[] }[]; } catch { cfg = undefined; }
+  const BOARDS = Array.isArray(cfg?.value) && cfg.value.length ? cfg.value : DEFAULT_BOARDS;
   const perBoard = await pool(BOARDS, 6, async ([board, cat, who]) => {
     const j = await getJson<{ data?: { pins?: Pin[] } }>(`https://widgets.pinterest.com/v3/pidgets/boards/${board}/pins/`, 12000);
     if (!j) { stat[board] = "err"; return [] as Look[]; }
