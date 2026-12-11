@@ -45,3 +45,14 @@ export async function seedFromWordPress<T>(route: string): Promise<T | null> {
     return null;
   }
 }
+
+/** Rebuilds a feed now if it is older than `maxAgeS` (used by the hourly /api/cron/feeds/ so feeds stay fresh without visitors). */
+export async function refreshFeed<T extends object>(key: string, maxAgeS: number, build: () => Promise<T | null>): Promise<"fresh" | "updated" | "failed"> {
+  const [r] = (await sql`select extract(epoch from now() - updated_at)::int age from feed_cache where key = ${key}`) as { age: number }[];
+  if (r && r.age < maxAgeS) return "fresh";
+  const d = await build().catch(() => null);
+  if (!d) return "failed";
+  await sql`insert into feed_cache (key, data, updated_at) values (${key}, ${JSON.stringify(d)}::jsonb, now())
+    on conflict (key) do update set data = excluded.data, updated_at = now()`;
+  return "updated";
+}
