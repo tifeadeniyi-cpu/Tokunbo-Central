@@ -91,3 +91,16 @@ export async function wpSync(full = false) {
     on conflict (key) do update set data = excluded.data, updated_at = now()`;
   return out;
 }
+
+/** Events that ended more than 2 days ago are archived (what the daily events task did in WordPress by trashing them).
+ *  Archived events leave every public list but keep their page record for staff. Returns how many were archived. */
+export async function archivePastEvents() {
+  const r = (await sql`
+    insert into event_admin (event_wp_id, publication)
+    select e.wp_id, 'archived' from events e
+    where coalesce(e.ends_at, e.starts_at + interval '6 hours') < now() - interval '2 days'
+      and coalesce((select a.publication from event_admin a where a.event_wp_id = e.wp_id), case e.status when 'publish' then 'published' else 'in_review' end) = 'published'
+    on conflict (event_wp_id) do update set publication = 'archived'
+    returning event_wp_id`) as unknown[];
+  return r.length;
+}

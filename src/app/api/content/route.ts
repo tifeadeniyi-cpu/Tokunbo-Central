@@ -8,6 +8,7 @@ import { buildMusic } from "@/lib/feeds/music";
 import { buildMarkets, buildDiasporaFeed } from "@/lib/feeds/simple";
 import { buildMovies, buildYoutube } from "@/lib/feeds/media";
 import { NEW_POST_MIN } from "@/lib/admin/content";
+import { archivePastEvents } from "@/lib/wp-sync";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -131,6 +132,8 @@ export async function POST(req: Request) {
     await sql`insert into listing_admin (wp_id, publication, source, image_label, photo_source, details) values (${wp}, ${publish ? "published" : "in_review"}, 'import', ${s(b.image_label, 20) || "unknown"}, ${s(b.photo_source, 300)}, ${JSON.stringify({ ...details, image: img })})`;
     return out({ ok: true, wp_id: wp, path: `${DIR_PATH[dir]}${slug}/`, image: img });
   }
+
+  if (op === "events.cleanup") return out({ ok: true, archived: await archivePastEvents() });
 
   if (op === "event.create") {
     const title = s(b.title, 200);

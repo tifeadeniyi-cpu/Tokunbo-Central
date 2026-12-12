@@ -1,4 +1,4 @@
-import { wpSync } from "@/lib/wp-sync";
+import { wpSync, archivePastEvents } from "@/lib/wp-sync";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -8,5 +8,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
-  return Response.json(await wpSync(new URL(req.url).searchParams.has("full")));
+  const sync = await wpSync(new URL(req.url).searchParams.has("full")).catch((e) => ({ error: String((e as Error).message).slice(0, 200) }));
+  const archived = await archivePastEvents().catch(() => -1);
+  return Response.json({ ...sync, archived_events: archived });
 }

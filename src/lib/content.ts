@@ -170,7 +170,7 @@ export async function searchEvents(f: { q: string; city: string; category: strin
     select e.wp_id::text, e.path, e.title, e.excerpt_html, e.starts_at, e.ends_at, e.all_day, e.timezone, e.cost, e.image_url, e.lifecycle,
       v.name as venue, v.city, v.country, count(*) over()::int as total
     from public_events e left join venues v on v.wp_id = e.venue_wp_id
-    where coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
+    where coalesce(e.ends_at, e.starts_at + interval '6 hours') >= now()
       and (${f.q} = '' or e.title ilike ${like} or v.name ilike ${like} or v.city ilike ${like})
       and (${f.city} = '' or v.city = ${f.city})
       and (${f.category} = '' or exists (select 1 from terms t where t.taxonomy = 'tribe_events_cat' and t.slug = ${f.category} and t.wp_id = any(e.category_wp_ids)))
@@ -183,7 +183,7 @@ export async function eventFacets() {
   const r = (await sql`
     select
       (select coalesce(json_agg(c order by c), '[]') from (select distinct v.city c from public_events e join venues v on v.wp_id = e.venue_wp_id
-         where e.starts_at >= now() - interval '1 day' and v.city <> '') x) as cities,
+         where coalesce(e.ends_at, e.starts_at + interval '6 hours') >= now() and v.city <> '') x) as cities,
       (select coalesce(json_agg(json_build_object('name', t.name, 'slug', t.slug) order by t.name), '[]') from terms t
          where t.taxonomy = 'tribe_events_cat' and exists (select 1 from public_events e where t.wp_id = any(e.category_wp_ids))) as categories`) as
     { cities: string[]; categories: { name: string; slug: string }[] }[];
