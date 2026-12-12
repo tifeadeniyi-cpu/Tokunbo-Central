@@ -34,6 +34,13 @@ export async function GET(req: Request) {
       records = { status: d.status, region: d.region, records: d.records };
     }
   }
+  // ?verify=1 asks Resend to check tokunbocentral.com's DNS records again.
+  if (process.env.RESEND_API_KEY && new URL(req.url).searchParams.get("verify") === "1") {
+    const H = { Authorization: `Bearer ${process.env.RESEND_API_KEY}` };
+    const list = (await (await fetch("https://api.resend.com/domains", { headers: H })).json()) as { data?: { id: string; name: string }[] };
+    const id = list.data?.find((d) => d.name === "tokunbocentral.com")?.id;
+    if (id) { const v = await fetch(`https://api.resend.com/domains/${id}/verify`, { method: "POST", headers: H }); records = { verify: v.status }; }
+  }
   // Public DNS for the domain, to see where its records are managed and whether the Resend ones are in.
   const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return String((e as { code?: string }).code ?? "error"); } };
   const dnsInfo = new URL(req.url).searchParams.get("dns") === "1" ? {
