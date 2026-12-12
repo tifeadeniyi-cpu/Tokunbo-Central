@@ -10,7 +10,13 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   async rewrites() {
     return {
-      beforeFiles: [],
+      // Installable web app and Android app-link files (WordPress snippet 128), now served by this app.
+      beforeFiles: [
+        { source: "/manifest.webmanifest", destination: "/api/app/manifest/" },
+        { source: "/tc-sw.js", destination: "/api/app/sw/" },
+        { source: "/tc-offline/", destination: "/api/app/offline/" },
+        { source: "/.well-known/assetlinks.json", destination: "/api/app/assetlinks/" },
+      ],
       afterFiles: [],
       fallback: [{ source: "/:path*", destination: `${WP_ORIGIN}/:path*` }],
     };

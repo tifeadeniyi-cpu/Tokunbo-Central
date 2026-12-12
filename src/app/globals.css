@@ -446,3 +446,25 @@ button.tc-cta { border: 0; cursor: pointer; font: inherit; }
 .tcf-done{background:#eef5ea;border:1px solid #cfe0c6;padding:1rem 1.2rem;border-radius:12px}
 .content .tc-note{background:#FFF9EE;border-left:4px solid #6E1D2D;padding:.8rem 1rem;border-radius:6px}
 .custom-page .tc-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}.custom-page .tc-sec-more{font-weight:700;color:var(--wine)}
+
+/* Continue with Google / Apple */
+.auth-social { display: grid; gap: 10px; margin: 18px 0 0; }
+.auth-sbtn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; border-radius: 6px; font: 700 .95rem var(--body); cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--ink); }
+.auth-sbtn:hover { border-color: var(--sage); }
+.auth-sbtn.apple { background: #000; color: #fff; border-color: #000; }
+.auth-sbtn.apple:hover { background: #222; }
+.auth-sbtn:disabled { opacity: .7; cursor: wait; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; color: var(--muted); font-size: .85rem; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* Inside the Tokunbo apps and the installed web app (WordPress snippet 128) */
+.tcapp-nav { display: none; }
+html.tc-in-app .tcapp-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 99990; background: #FFF9EE; border-top: 1px solid #E2D8C3; box-shadow: 0 -4px 16px rgba(34,48,28,.08); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; font-family: var(--body); }
+html.tc-in-app body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+html.tc-native .tcapp-nav, html.tc-native .tc-header, html.tc-native .tcft { display: none !important; }
+html.tc-native body { padding-bottom: 0; }
+.tcapp-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; color: #5B6455; text-decoration: none; font-size: 11px; font-weight: 600; border-radius: 10px; }
+.tcapp-nav a svg { width: 23px; height: 23px; }
+.tcapp-nav a[aria-current=page] { color: #22301C; }
+.tcapp-nav a[aria-current=page] svg { color: #6E1D2D; }
+@media (display-mode: standalone) { .tcapp-nav { display: flex; } }

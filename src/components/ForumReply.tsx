@@ -35,7 +35,7 @@ export function ForumReply({ topicId, path, closed }: { topicId: string; path: s
       <input type="hidden" name="topic" value={topicId} />
       <textarea name="body" rows={6} maxLength={10000} required placeholder="Share what you know. Be kind, and keep personal details private." />
       {state?.error && <p className="form-error" role="alert">{state.error}</p>}
-      {state?.ok && <p className="meta" role="status">Your reply is posted.</p>}
+      {state?.ok && <p className="meta" role="status">{state.notice ?? "Your reply is posted."}</p>}
       <button className="btn" type="submit" disabled={busy}>{busy ? "Posting…" : "Post reply"}</button>
     </form>
   );

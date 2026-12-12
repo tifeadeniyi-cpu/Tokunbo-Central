@@ -7,6 +7,7 @@ import { addNote } from "@/lib/admin/audit";
 import { queueMessage, outboxSummary } from "@/lib/admin/outbox";
 import { underLimit } from "@/lib/admin/rate";
 import { done, text, ID } from "@/lib/admin/work";
+import { appleRevoke } from "@/lib/apple";
 
 const FALLBACK = "/manage/members/";
 
@@ -134,4 +135,31 @@ export async function endViewAs(form: FormData) {
   }
   const { redirect } = await import("next/navigation");
   redirect(`/manage/members/?open=${encodeURIComponent(user)}&mtab=activity`);
+}
+
+/** Permanently deletes a member's account (a confirmed privacy "remove" request, or an account that must go).
+ *  Owners only. Cancels the member's Sign in with Apple link first, as Apple requires (WordPress snippet 225). */
+export async function eraseMember(form: FormData) {
+  const staff = await assertCap("settings.staff");
+  const user = String(form.get("user") ?? "");
+  const reason = text(form, "reason", 1000);
+  if (!ID.test(user)) done(form, FALLBACK, "Member not found.", "err");
+  if (user === staff.id) done(form, FALLBACK, "You can't delete your own account here.", "err");
+  if (String(form.get("confirm") ?? "").trim() !== "DELETE") done(form, FALLBACK, "Type DELETE to confirm.", "err");
+  if (reason.length < 5) done(form, FALLBACK, "Give a reason for the record.", "err");
+  const [u] = (await sql`select role, email from "user" where id = ${user}`) as { role: string; email: string }[];
+  if (!u) done(form, FALLBACK, "Member not found.", "err");
+  if (["administrator", "editor"].includes(u.role)) done(form, FALLBACK, "Remove their staff role before deleting a staff account.", "err");
+  const apple = (await sql`select "refreshToken" rt from account where "userId" = ${user} and "providerId" = 'apple' and "refreshToken" is not null`) as { rt: string }[];
+  let appleDone = 0;
+  for (const a of apple) if (await appleRevoke(a.rt)) appleDone++;
+  try {
+    await sql`delete from "user" where id = ${user}`;
+  } catch {
+    await audit(staff, { action: "member.erase_failed", type: "member", id: user, reason, after: { apple_links_cancelled: appleDone } });
+    done(form, FALLBACK, "This account still has records that are linked to it (orders, tickets, listings or posts), so it can't be deleted outright. Suspend the whole account instead and remove those records first.", "err");
+  }
+  await audit(staff, { action: "member.erase", type: "member", id: user, reason, after: { apple_links: apple.length, apple_links_cancelled: appleDone } });
+  revalidatePath(FALLBACK);
+  done(form, "/manage/members/", `Account deleted.${apple.length ? ` Apple sign-in link ${appleDone ? "cancelled" : "could not be cancelled (check the Apple key in Vercel)"}.` : ""}`);
 }

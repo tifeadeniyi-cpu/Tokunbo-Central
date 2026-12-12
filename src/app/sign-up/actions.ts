@@ -6,6 +6,7 @@ import { auth, authPool } from "@/lib/auth";
 import { accountMailReady } from "@/lib/mail";
 import { parseOrigin } from "@/lib/origin";
 import { allow, clientIp } from "@/lib/throttle";
+import { disposableEmail } from "@/lib/spam";
 
 export type SignUpState = { error?: string; declined?: boolean; done?: { email: string; mailed: boolean } } | undefined;
 
@@ -21,6 +22,7 @@ export async function signUp(_prev: SignUpState, form: FormData): Promise<SignUp
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(username))
     return { error: "Usernames are 3 to 30 letters or numbers (dots, dashes and underscores are fine). They show publicly, so don't use your email." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: "Please enter a valid email address." };
+  if (disposableEmail(email)) return { error: "Please use your everyday email address, not a temporary one." };
   if (password.length < 8 || password.length > 128) return { error: "Choose a password of at least 8 characters." };
 
   const po = parseOrigin(form);

@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { shieldCheck, HELD_MESSAGE } from "@/lib/spam";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { sql } from "@/lib/db";
@@ -116,6 +117,9 @@ export async function POST(req: Request) {
     const [fast] = (await sql`select count(*)::int n from forum_posts where user_id = ${m.id} and created_at > now() - interval '10 minutes'`) as { n: number }[];
     if ((fast?.n ?? 0) >= 6) return json({ ok: 0, msg: "You're posting very quickly. Please wait a few minutes." });
     const body = textToHtml(txt.slice(0, 3000));
+    const sh = await shieldCheck(m.id, "reply", "", body);
+    if (!sh.ok) return json({ ok: 0, msg: sh.message });
+    const st = sh.hold ? "pending" : "publish";
     let tid = await artTopic(pid);
     if (!tid) {
       // First comment on this story starts its Community discussion.
@@ -127,28 +131,29 @@ export async function POST(req: Request) {
       const used = new Set(((await sql`select slug from forum_topics where forum_id = ${fid} and (slug = ${base} or slug like ${base + "-%"})`) as { slug: string }[]).map((r) => r.slug));
       let slug = base;
       for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
-      const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags)
-        values (${fid}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${["discussion"]}) returning id::text`) as { id: string }[];
+      const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags, status)
+        values (${fid}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${["discussion"]}, ${st}) returning id::text`) as { id: string }[];
       const won = (await sql`insert into article_topics (post_wp_id, topic_id) values (${pid}, ${t!.id}) on conflict (post_wp_id) do nothing returning 1`) as unknown[];
       if (won.length) {
         const link = `<p>From the story: <a href="${p.path}">${plain.replace(/</g, "&lt;")}</a></p>`;
-        await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first) values (${t!.id}, ${m.id}, ${body + link}, now(), now(), true)`;
+        await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first, status) values (${t!.id}, ${m.id}, ${body + link}, now(), now(), true, ${st})`;
         tid = t!.id;
       } else {
         // Someone else started it at the same moment: use theirs.
         await sql`delete from forum_topics where id = ${t!.id}`;
         tid = await artTopic(pid);
         if (!tid) return json({ ok: 0, msg: "We couldn’t post your comment. Please try again in a minute." });
-        await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at) values (${tid}, ${m.id}, ${body}, now(), now())`;
+        await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, status) values (${tid}, ${m.id}, ${body}, now(), now(), ${st})`;
       }
     } else {
       if (parent) {
         const [ok] = (await sql`select 1 from forum_posts where id = ${parent} and topic_id = ${tid}`) as unknown[];
         if (!ok) parent = 0;
       }
-      await sql`insert into forum_posts (topic_id, parent_id, user_id, body, created_at, modified_at) values (${tid}, ${parent || null}, ${m.id}, ${body}, now(), now())`;
-      await sql`update forum_topics set last_post_at = now() where id = ${tid}`;
+      await sql`insert into forum_posts (topic_id, parent_id, user_id, body, created_at, modified_at, status) values (${tid}, ${parent || null}, ${m.id}, ${body}, now(), now(), ${st})`;
+      if (!sh.hold) await sql`update forum_topics set last_post_at = now() where id = ${tid}`;
     }
+    if (sh.hold) return json({ ok: 0, msg: HELD_MESSAGE });
     await storyCommented(pid, m.id, txt, parent || null, `${p.path}#tcdz-comments`);
     revalidatePath(`/ported/post/${pid}`);
     revalidatePath("/community/");

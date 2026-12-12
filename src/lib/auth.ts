@@ -5,16 +5,49 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Pool } from "pg";
 import { isWpHash, verifyWpPassword } from "@/lib/wp-password";
 import { sendAccountMail, siteOrigin } from "@/lib/mail";
+import { APPLE_BUNDLE_ID, APPLE_SERVICE_ID, appleClientSecret } from "@/lib/apple";
 
 // Member sign-in, the same library JectStack uses. Accounts were copied from WordPress (db/041_import_users.sql)
 // with their WordPress password hashes, so members sign in with the password they already have.
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
 
+// "Continue with Google / Apple". Google appears once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set in Vercel.
+// Apple is always on for the iPhone app (it signs in with an Apple identity token checked against the app's bundle id);
+// the website's Apple button also needs APPLE_SERVICE_ID and APPLE_PRIVATE_KEY.
+export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+export const appleWebReady = () => !!(APPLE_SERVICE_ID && appleClientSecret(APPLE_SERVICE_ID));
+
+const socialProviders = {
+  ...(googleReady() ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!, prompt: "select_account" as const } } : {}),
+  apple: {
+    clientId: APPLE_SERVICE_ID || APPLE_BUNDLE_ID,
+    clientSecret: APPLE_SERVICE_ID ? appleClientSecret(APPLE_SERVICE_ID) : "",
+    appBundleIdentifier: APPLE_BUNDLE_ID,
+    audience: [APPLE_BUNDLE_ID, APPLE_SERVICE_ID].filter(Boolean),
+  },
+};
+
+/** A public username for members who join with Google or Apple (made from their name, never their email address). */
+async function freeUsername(name: string) {
+  const fromName = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  let base = (fromName.includes("@") || fromName.length < 3 ? "" : fromName).slice(0, 24);
+  if (!base) base = "member";
+  for (let i = 1; i < 200; i++) {
+    const u = i === 1 && base !== "member" ? base : `${base}${i === 1 ? Math.floor(100 + Math.random() * 900) : i}`;
+    const r = await pool.query(`select 1 from "user" where lower(username) = lower($1)`, [u]);
+    if (!r.rowCount) return u;
+  }
+  return `member${Date.now().toString(36)}`;
+}
+
 export const auth = betterAuth({
   database: pool,
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
-  trustedOrigins: ["https://tokunbocentral.com", "https://tokunbo-central.vercel.app", "https://tokunbo-central-myllenn.vercel.app"],
+  trustedOrigins: ["https://tokunbocentral.com", "https://www.tokunbocentral.com", "https://tokunbo-central.vercel.app", "https://tokunbo-central-myllenn.vercel.app", "https://appleid.apple.com"],
+  socialProviders,
+  // A member who already has an account (same email) is signed in to it when they use Google or Apple.
+  account: { accountLinking: { enabled: true, trustedProviders: ["google", "apple"] } },
   emailAndPassword: {
     enabled: true,
     // The public /api/auth/sign-up endpoint stays off: /sign-up/ creates accounts itself (src/app/sign-up/actions.ts)
@@ -66,6 +99,14 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // Google and Apple sign-ups arrive without a username; give them one. Apple may share no name at all.
+        before: async (user) => {
+          const u = user as typeof user & { username?: string | null };
+          if (u.username) return;
+          const name = !u.name || u.name.includes("@") || /^undefined undefined$/.test(u.name) ? "" : u.name;
+          const username = await freeUsername(name);
+          return { data: { ...u, name: name || username, username, role: "subscriber" } };
+        },
         // Welcome note in the new member's notification centre. Fails quietly if the table doesn't exist yet.
         after: async (user, ctx) => {
           // Invite link (?ref=) remembered in a cookie by the middleware.

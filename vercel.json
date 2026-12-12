@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/wp-sync/",
       "schedule": "50 * * * *"
+    },
+    {
+      "path": "/api/cron/spam/",
+      "schedule": "5 12 * * *"
     }
   ]
 }

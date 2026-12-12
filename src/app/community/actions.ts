@@ -7,9 +7,10 @@ import { sql } from "@/lib/db";
 import { slugify, textToHtml, TYPE_TAGS } from "@/lib/forum";
 import { STAFF_ROLES } from "@/lib/staff";
 import { forumReplied, topicStarted } from "@/lib/notify";
+import { shieldCheck, HELD_MESSAGE } from "@/lib/spam";
 import { earnForPost, earnForSolved, takeBackPost, checkProfileReward } from "@/lib/rewards/engine";
 
-type Result = { error?: string; ok?: boolean } | undefined;
+type Result = { error?: string; ok?: boolean; notice?: string } | undefined;
 
 async function member() {
   const s = await auth.api.getSession({ headers: await headers() });
@@ -41,7 +42,10 @@ export async function reply(_prev: Result, form: FormData): Promise<Result> {
     where t.id = ${topicId} and t.status = 'publish' and not t.private`) as { closed: boolean; forum_slug: string }[];
   if (!t) return { error: "This conversation is no longer available." };
   if (t.closed && !m.staff) return { error: "This conversation is closed to new replies." };
-  const [np] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at) values (${topicId}, ${m.id}, ${textToHtml(body)}, now(), now()) returning id::text`) as { id: string }[];
+  const sh = await shieldCheck(m.id, "reply", "", textToHtml(body));
+  if (!sh.ok) return { error: sh.message };
+  const [np] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, status) values (${topicId}, ${m.id}, ${textToHtml(body)}, now(), now(), ${sh.hold ? "pending" : "publish"}) returning id::text`) as { id: string }[];
+  if (sh.hold) return { ok: true, notice: HELD_MESSAGE };
   await sql`update forum_topics set last_post_at = now() where id = ${topicId}`;
   await forumReplied(topicId, np!.id, m.id, body);
   await earnForPost(np!.id).catch(() => 0);
@@ -69,9 +73,13 @@ export async function createTopic(_prev: Result, form: FormData): Promise<Result
   let slug = base;
   for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
   const tags = [type, ...(place ? [place.replace(/\b\w/g, (c) => c.toUpperCase())] : [])];
-  const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags)
-    values (${f.id}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${tags}) returning id::text`) as { id: string }[];
-  const [fp] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first) values (${t!.id}, ${m.id}, ${textToHtml(body)}, now(), now(), true) returning id::text`) as { id: string }[];
+  const sh = await shieldCheck(m.id, "topic", title, textToHtml(body));
+  if (!sh.ok) return { error: sh.message };
+  const st = sh.hold ? "pending" : "publish";
+  const [t] = (await sql`insert into forum_topics (forum_id, slug, title, user_id, created_at, modified_at, last_post_at, tags, status)
+    values (${f.id}, ${slug}, ${title}, ${m.id}, now(), now(), now(), ${tags}, ${st}) returning id::text`) as { id: string }[];
+  const [fp] = (await sql`insert into forum_posts (topic_id, user_id, body, created_at, modified_at, is_first, status) values (${t!.id}, ${m.id}, ${textToHtml(body)}, now(), now(), true, ${st}) returning id::text`) as { id: string }[];
+  if (sh.hold) return { ok: true, notice: HELD_MESSAGE };
   await topicStarted(t!.id, m.id, title, body);
   await earnForPost(fp!.id).catch(() => 0);
   await checkProfileReward(m.id).catch(() => 0);

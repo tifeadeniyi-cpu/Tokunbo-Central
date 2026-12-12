@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { setting, IDENTITY_FALLBACK, type Identity } from "@/lib/admin/config";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { AppNav, APP_MODE_SCRIPT } from "@/components/AppNav";
 import { DEFAULT_OG, ORG_LD, ld } from "@/lib/seo";
 
 // Name, address and description come from Settings → General (platform_identity), cached for 5 minutes and refreshed
@@ -19,13 +20,19 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { siteName: id.name, locale: "en_US", images: [DEFAULT_OG] },
     twitter: { card: "summary_large_image" },
     icons: { icon: "/wp-content/uploads/2026/12/tc-icon-2026-12-192.png", apple: "/wp-content/uploads/2026/12/tc-icon-2026-12-180.png" },
+    manifest: "/manifest.webmanifest",
+    appleWebApp: { capable: true, title: "Tokunbo", statusBarStyle: "black-translucent" },
+    other: { "mobile-web-app-capable": "yes" },
   };
 }
 
+export const viewport = { themeColor: "#22301C" };
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
@@ -38,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main>{children}</main>
           <SiteFooter />
         </div>
+        <AppNav />
       </body>
     </html>
   );

@@ -37,7 +37,7 @@ export default async function Community({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="adm-head"><div><h1>Community</h1><p>Tokunbo Connect conversations, reports, categories and appeals. Nothing is deleted: hidden posts keep their address and can be restored.</p></div>
+      <div className="adm-head"><div><h1>Community</h1><p>Tokunbo Connect conversations, reports, categories and appeals. Nothing is deleted: hidden posts keep their address and can be restored. <a href="/manage/community/spam/">Spam shield</a></p></div>
         <div className="actions"><a className="btn-a" href={link(BASE, sp, { new: "announcement", open: undefined })}><Icon name="megaphone" size={18} /> Create announcement</a></div></div>
       <Flash ok={sp.ok} err={sp.err} />
       <section className="grid g4">

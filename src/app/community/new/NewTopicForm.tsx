@@ -22,6 +22,7 @@ export function NewTopicForm({ forums, forum, type }: { forums: { slug: string; 
       <label>Details<textarea name="body" rows={8} required minLength={10} maxLength={20000} /></label>
       <label>Location (optional)<input name="place" maxLength={40} placeholder="Country, state or city, so people near you can find it" /></label>
       {state?.error && <p className="form-error" role="alert">{state.error}</p>}
+      {state?.ok && state.notice && <p className="meta" role="status">{state.notice}</p>}
       <button className="btn" type="submit" disabled={busy}>{busy ? "Posting…" : "Post"}</button>
     </form>
   );

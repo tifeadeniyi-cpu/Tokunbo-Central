@@ -6,7 +6,7 @@ import { Flash } from "@/lib/admin/work";
 import { link, pageNum } from "@/lib/admin/url";
 import { Icon } from "@/components/admin/Icon";
 import { RecordTimeline } from "@/components/admin/Timeline";
-import { restrict, lift, revealContact, memberNote, openAppeal, startViewAs } from "./actions";
+import { restrict, lift, revealContact, memberNote, openAppeal, startViewAs, eraseMember } from "./actions";
 import { sendingBlocker } from "@/lib/admin/outbox";
 import { RecordMessages } from "@/components/admin/Messages";
 
@@ -141,13 +141,13 @@ export default async function Members({ searchParams }: { searchParams: Promise<
             {page > 1 && <a className="btn-a ghost sm" href={link("/manage/members/", sp, { page: String(page - 1) })}>Previous</a>}
             {more && <a className="btn-a wine sm" href={link("/manage/members/", sp, { page: String(page + 1) })}>Next</a>}</div>
         </section>
-        {openId && <MemberPanel id={openId} sp={sp} staffCan={{ suspend: can(staff, "members.suspend"), pii: can(staff, "members.pii"), tokens: can(staff, "tokens.view"), finance: can(staff, "finance.view"), viewAs: can(staff, "members.view_as") }} staffId={staff.id} close={link("/manage/members/", sp, { open: undefined, mtab: undefined })} here={here} />}
+        {openId && <MemberPanel id={openId} sp={sp} staffCan={{ suspend: can(staff, "members.suspend"), pii: can(staff, "members.pii"), tokens: can(staff, "tokens.view"), finance: can(staff, "finance.view"), viewAs: can(staff, "members.view_as"), erase: can(staff, "settings.staff") }} staffId={staff.id} close={link("/manage/members/", sp, { open: undefined, mtab: undefined })} here={here} />}
       </div>
     </>
   );
 }
 
-type Can = { suspend: boolean; pii: boolean; tokens: boolean; finance: boolean; viewAs: boolean };
+type Can = { suspend: boolean; pii: boolean; tokens: boolean; finance: boolean; viewAs: boolean; erase: boolean };
 
 async function MemberPanel({ id, sp, staffCan, staffId, close, here }: { id: string; sp: SP; staffCan: Can; staffId: string; close: string; here: string }) {
   const [u] = (await sql`select u.*, mp.country, mp.city, mp.wp_strikes, (select max("updatedAt") from session where "userId" = u.id) last_seen, (select count(*)::int from session where "userId" = u.id and "expiresAt" > now()) sessions
@@ -238,6 +238,18 @@ async function MemberPanel({ id, sp, staffCan, staffId, close, here }: { id: str
               <p className="muted small">{blocker ? `Notices are recorded on the member's record but not emailed yet: ${blocker}` : "Notices are emailed and recorded on the member's record."} Whole-account suspensions block sign-in and end open sessions.</p>
             </form>
           ) : <p className="muted small">You can view this member but not restrict accounts.</p>}
+          {staffCan.erase && (
+            <details style={{ marginTop: 12 }}>
+              <summary className="small">Delete this account permanently</summary>
+              <form action={eraseMember} style={{ marginTop: 8 }} data-warn>
+                <H />
+                <p className="muted small">For confirmed account-deletion requests. This can&apos;t be undone. If the member used Sign in with Apple, their Apple link is cancelled too.</p>
+                <div className="field"><label htmlFor="ereason">Reason <span className="muted">(internal record)</span></label><input id="ereason" name="reason" required minLength={5} /></div>
+                <div className="field"><label htmlFor="econfirm">Type DELETE to confirm</label><input id="econfirm" name="confirm" required pattern="DELETE" autoComplete="off" /></div>
+                <button className="btn-a wine" data-confirm="Permanently delete this account? This can't be undone.">Delete account</button>
+              </form>
+            </details>
+          )}
           {(active.length > 0 || warnings.length > 0) && (
             <form action={openAppeal} style={{ marginTop: 12 }}>
               <H />
